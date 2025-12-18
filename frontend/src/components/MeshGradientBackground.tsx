@@ -4,8 +4,11 @@ import {
   REDUCED_MOTION_QUERY,
   VERTEX_SHADER,
   hexToRgb,
+  meshInternalSize,
   meshMotion,
   meshShouldAnimate,
+  meshShouldPauseForVisibility,
+  meshShouldSkipFrame,
   splitMeshPalette,
   type Rgb,
 } from "@/lib/mesh-gradient";
@@ -60,6 +63,8 @@ function mountGl(canvas: HTMLCanvasElement): GlHandle | null {
   }
   const program = gl.createProgram();
   if (!program) {
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
     releaseGl(gl);
     return null;
   }
@@ -173,20 +178,6 @@ function draw2d(
   }
 }
 
-function bufferSize(cssW: number, cssH: number): { width: number; height: number } {
-  const scale = Math.min(window.devicePixelRatio || 1, 1.25);
-  let width = Math.max(2, Math.floor(cssW * scale));
-  let height = Math.max(2, Math.floor(cssH * scale));
-  const maxEdge = 1600;
-  const edge = Math.max(width, height);
-  if (edge > maxEdge) {
-    const f = maxEdge / edge;
-    width = Math.max(2, Math.floor(width * f));
-    height = Math.max(2, Math.floor(height * f));
-  }
-  return { width, height };
-}
-
 export function MeshGradientBackground({ colors, speed = 1, meshStyle = "mesh" }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const colorKey = colors.join("|");
@@ -205,12 +196,13 @@ export function MeshGradientBackground({ colors, speed = 1, meshStyle = "mesh" }
     if (!glHandle) ctx2d = canvas.getContext("2d");
     let raf = 0;
     let running = true;
+    let lastDraw = 0;
     const started = performance.now();
 
     const paint = (now: number) => {
-      const cssW = canvas.clientWidth || window.innerWidth;
-      const cssH = canvas.clientHeight || window.innerHeight;
-      const { width, height } = bufferSize(cssW, cssH);
+      const cssW = window.innerWidth || canvas.clientWidth || 2;
+      const cssH = window.innerHeight || canvas.clientHeight || 2;
+      const { width, height } = meshInternalSize(cssW, cssH);
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width;
         canvas.height = height;
@@ -221,38 +213,64 @@ export function MeshGradientBackground({ colors, speed = 1, meshStyle = "mesh" }
       else if (ctx2d) draw2d(ctx2d, width, height, t, palette.base, motion);
     };
 
+    const schedule = () => {
+      if (!running) return;
+      if (meshShouldPauseForVisibility(document.hidden)) return;
+      if (!meshShouldAnimate(media.matches, safeSpeed)) return;
+      raf = window.requestAnimationFrame(loop);
+    };
+
     const loop = (now: number) => {
       if (!running) return;
-      if (document.visibilityState === "hidden") {
-        raf = window.requestAnimationFrame(loop);
+      if (meshShouldPauseForVisibility(document.hidden)) return;
+      if (!meshShouldAnimate(media.matches, safeSpeed)) {
+        paint(now);
         return;
       }
-      paint(now);
-      if (meshShouldAnimate(media.matches, safeSpeed)) {
-        raf = window.requestAnimationFrame(loop);
+      if (!meshShouldSkipFrame(now - lastDraw)) {
+        lastDraw = now;
+        paint(now);
       }
+      schedule();
     };
 
     const onMotion = () => {
       window.cancelAnimationFrame(raf);
-      if (meshShouldAnimate(media.matches, safeSpeed)) raf = window.requestAnimationFrame(loop);
+      raf = 0;
+      if (meshShouldAnimate(media.matches, safeSpeed)) schedule();
+      else paint(performance.now());
+    };
+
+    const onVisibility = () => {
+      window.cancelAnimationFrame(raf);
+      raf = 0;
+      if (meshShouldPauseForVisibility(document.hidden)) return;
+      if (meshShouldAnimate(media.matches, safeSpeed)) schedule();
       else paint(performance.now());
     };
 
     paint(started);
-    if (meshShouldAnimate(media.matches, safeSpeed)) raf = window.requestAnimationFrame(loop);
+    lastDraw = started;
+    schedule();
     media.addEventListener("change", onMotion);
-    const resize = new ResizeObserver(() => paint(performance.now()));
+    document.addEventListener("visibilitychange", onVisibility);
+    const resize = new ResizeObserver(() => {
+      paint(performance.now());
+      lastDraw = performance.now();
+    });
     resize.observe(canvas);
 
     return () => {
       running = false;
       window.cancelAnimationFrame(raf);
       media.removeEventListener("change", onMotion);
+      document.removeEventListener("visibilitychange", onVisibility);
       resize.disconnect();
       if (glHandle) {
-        glHandle.gl.deleteBuffer(glHandle.buffer);
-        glHandle.gl.deleteProgram(glHandle.program);
+        const { gl, program, buffer } = glHandle;
+        gl.deleteBuffer(buffer);
+        gl.deleteProgram(program);
+        releaseGl(gl);
         glHandle = null;
       }
     };

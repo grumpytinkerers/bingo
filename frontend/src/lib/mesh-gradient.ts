@@ -2,7 +2,27 @@
 
 export const GLASS_PRISM = ["#a5f3fc", "#c4b5fd", "#f9a8d4"] as const;
 
+/** Pitch-black + electric cobalt + cyan/warm-gold prism for entry/admin liquid glass. */
+export const ENTRY_MESH_COLORS = [
+  "#000000",
+  "#0a1628",
+  "#1d4ed8",
+  "#2563eb",
+  "#67e8f9",
+  "#fef3c7",
+  "#f59e0b",
+] as const;
+
+export const ENTRY_MESH_STYLE = "glass";
+export const ENTRY_MESH_SPEED = 0.55;
+
 export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+
+/** Cap internal canvas width; CSS scales to full viewport (~1/4 area, ~1/16 GPU cost). */
+export const MESH_MAX_INTERNAL_WIDTH = 640;
+export const MESH_WIDTH_SCALE = 0.5;
+/** Target ~30fps: skip draws until at least this many ms have elapsed. */
+export const MESH_FRAME_MS = 33;
 
 export type Rgb = [number, number, number];
 
@@ -67,6 +87,33 @@ export function meshMotion(style: string | undefined): MeshMotion {
 
 export function meshShouldAnimate(reducedMotion: boolean, speed: number): boolean {
   return !reducedMotion && Number.isFinite(speed) && speed > 0;
+}
+
+/**
+ * Cap WebGL/2D buffer to half viewport width (max 640px) with proportional height.
+ * Canvas is CSS-scaled to 100% so organic gradients stay silky at far lower GPU cost.
+ */
+export function meshInternalSize(
+  cssWidth: number,
+  cssHeight: number,
+  maxWidth = MESH_MAX_INTERNAL_WIDTH,
+  widthScale = MESH_WIDTH_SCALE,
+): { width: number; height: number } {
+  const safeCssW = Math.max(1, cssWidth);
+  const safeCssH = Math.max(1, cssHeight);
+  const width = Math.max(2, Math.min(Math.round(safeCssW * widthScale), maxWidth));
+  const height = Math.max(2, Math.round(width * (safeCssH / safeCssW)));
+  return { width, height };
+}
+
+/** True when the previous draw was recent enough that this frame should be skipped. */
+export function meshShouldSkipFrame(elapsedMs: number, frameMs = MESH_FRAME_MS): boolean {
+  return elapsedMs < frameMs;
+}
+
+/** Pause the RAF loop while the tab is hidden. */
+export function meshShouldPauseForVisibility(hidden: boolean): boolean {
+  return hidden;
 }
 
 export const VERTEX_SHADER = `

@@ -2,6 +2,11 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import {
+  ENTRY_MESH_COLORS,
+  ENTRY_MESH_SPEED,
+  ENTRY_MESH_STYLE,
+} from "@/lib/mesh-gradient";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -23,11 +28,10 @@ describe("liquid-glass entry and admin auth", () => {
     expect(src).not.toMatch(/type="password"/);
   });
 
-  it("PasswordGate and Admin login use shared liquid-glass shell and card", () => {
+  it("PasswordGate and Admin login use shared liquid-glass shell over WebGL mesh", () => {
     const gate = readFileSync(join(root, "components/PasswordGate.tsx"), "utf8");
     const admin = readFileSync(join(root, "pages/AdminPage.tsx"), "utf8");
     const shell = readFileSync(join(root, "components/LiquidGlassShell.tsx"), "utf8");
-    const bg = readFileSync(join(root, "components/AnimatedGlassBackground.tsx"), "utf8");
     const css = readFileSync(join(root, "index.css"), "utf8");
 
     expect(gate).toMatch(/LiquidGlassShell/);
@@ -40,21 +44,45 @@ describe("liquid-glass entry and admin auth", () => {
     expect(admin).toMatch(/liquid-glass-card/);
     expect(admin).toMatch(/type="password"/);
 
-    expect(shell).toMatch(/AnimatedGlassBackground/);
+    expect(shell).toMatch(/MeshGradientBackground/);
+    expect(shell).toMatch(/ENTRY_MESH_COLORS/);
+    expect(shell).toMatch(/ENTRY_MESH_SPEED/);
+    expect(shell).toMatch(/ENTRY_MESH_STYLE/);
     expect(shell).toMatch(/h-dvh/);
     expect(shell).toMatch(/overflow-hidden/);
     expect(shell).toMatch(/bg-\[#000000\]/);
+    expect(shell).not.toMatch(/AnimatedGlassBackground/);
+    expect(shell).not.toMatch(/feGaussianBlur/);
 
-    expect(bg).toMatch(/feGaussianBlur/);
-    expect(bg).toMatch(/#2563eb|#38bdf8/);
-    expect(bg).toMatch(/#4f46e5|#6366f1/);
-    expect(bg).toMatch(/#e0f2fe|#fef3c7|#f59e0b/);
-    expect(bg).toMatch(/liquid-ribbon/);
+    expect(ENTRY_MESH_COLORS[0]).toBe("#000000");
+    expect(ENTRY_MESH_COLORS).toEqual(
+      expect.arrayContaining(["#1d4ed8", "#2563eb", "#67e8f9", "#fef3c7", "#f59e0b"]),
+    );
+    expect(ENTRY_MESH_STYLE).toBe("glass");
+    expect(ENTRY_MESH_SPEED).toBeGreaterThan(0);
 
     expect(css).toMatch(/\.liquid-glass-card\s*\{/);
-    expect(css).toMatch(/backdrop-filter:\s*blur\(40px\)\s*saturate\(1\.5\)/);
-    expect(css).toMatch(/-webkit-backdrop-filter:\s*blur\(40px\)\s*saturate\(1\.5\)/);
-    expect(css).toMatch(/prefers-reduced-motion:\s*reduce/);
-    expect(css).toMatch(/animation:\s*none/);
+    expect(css).toMatch(/backdrop-filter:\s*blur\(16px\)\s*saturate\(1\.5\)/);
+    expect(css).toMatch(/-webkit-backdrop-filter:\s*blur\(16px\)\s*saturate\(1\.5\)/);
+    expect(css).not.toMatch(/blur\(40px\)/);
+    expect(css).not.toMatch(/liquid-ribbon/);
+    expect(css).not.toMatch(/liquid-orbit/);
+  });
+
+  it("removes every feGaussianBlur / animated SVG ribbon backdrop from the tree", () => {
+    const files = [
+      "components/LiquidGlassShell.tsx",
+      "components/PasswordGate.tsx",
+      "components/MeshGradientBackground.tsx",
+      "pages/AdminPage.tsx",
+      "pages/GamePage.tsx",
+      "index.css",
+    ];
+    for (const rel of files) {
+      const src = readFileSync(join(root, rel), "utf8");
+      expect(src).not.toMatch(/feGaussianBlur/);
+      expect(src).not.toMatch(/AnimatedGlassBackground/);
+      expect(src).not.toMatch(/blur-\[(?:7|8|9|10|11)\d+px\]/);
+    }
   });
 });

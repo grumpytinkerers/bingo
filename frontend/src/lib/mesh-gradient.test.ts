@@ -3,12 +3,19 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  ENTRY_MESH_COLORS,
   FRAGMENT_SHADER,
   GLASS_PRISM,
+  MESH_FRAME_MS,
+  MESH_MAX_INTERNAL_WIDTH,
+  MESH_WIDTH_SCALE,
   REDUCED_MOTION_QUERY,
   hexToRgb,
+  meshInternalSize,
   meshMotion,
   meshShouldAnimate,
+  meshShouldPauseForVisibility,
+  meshShouldSkipFrame,
   splitMeshPalette,
 } from "@/lib/mesh-gradient";
 import { GAME_TAGLINES, themeMode } from "@/lib/theme-mode";
@@ -42,6 +49,24 @@ describe("mesh gradient palette", () => {
     expect(meshShouldAnimate(false, 0.55)).toBe(true);
   });
 
+  it("caps internal resolution and throttles to ~30fps with visibility pause", () => {
+    expect(MESH_MAX_INTERNAL_WIDTH).toBe(640);
+    expect(MESH_WIDTH_SCALE).toBe(0.5);
+    expect(MESH_FRAME_MS).toBe(33);
+
+    expect(meshInternalSize(1920, 1080)).toEqual({ width: 640, height: 360 });
+    expect(meshInternalSize(800, 600)).toEqual({ width: 400, height: 300 });
+    expect(meshInternalSize(1000, 500)).toEqual({ width: 500, height: 250 });
+
+    expect(meshShouldSkipFrame(0)).toBe(true);
+    expect(meshShouldSkipFrame(32)).toBe(true);
+    expect(meshShouldSkipFrame(33)).toBe(false);
+    expect(meshShouldSkipFrame(50)).toBe(false);
+
+    expect(meshShouldPauseForVisibility(true)).toBe(true);
+    expect(meshShouldPauseForVisibility(false)).toBe(false);
+  });
+
   it("ships a warped, dithered fragment shader", () => {
     expect(FRAGMENT_SHADER).toMatch(/precision mediump float/);
     expect(FRAGMENT_SHADER).toMatch(/fbm/);
@@ -72,6 +97,7 @@ describe("keynote themes render through the mesh background", () => {
     const board = readFileSync(join(root, "components/BingoBoard.tsx"), "utf8");
     const css = readFileSync(join(root, "index.css"), "utf8");
     const component = readFileSync(join(root, "components/MeshGradientBackground.tsx"), "utf8");
+    const shell = readFileSync(join(root, "components/LiquidGlassShell.tsx"), "utf8");
 
     expect(page).toMatch(/MeshGradientBackground/);
     expect(page).toMatch(/!bgImage && meshColors\.length >= 2/);
@@ -88,6 +114,16 @@ describe("keynote themes render through the mesh background", () => {
     expect(REDUCED_MOTION_QUERY).toBe("(prefers-reduced-motion: reduce)");
     expect(component).toMatch(/matchMedia\(REDUCED_MOTION_QUERY\)/);
     expect(component).toMatch(/requestAnimationFrame/);
+    expect(component).toMatch(/meshInternalSize/);
+    expect(component).toMatch(/meshShouldSkipFrame/);
+    expect(component).toMatch(/visibilitychange/);
+    expect(component).toMatch(/meshShouldPauseForVisibility/);
+    expect(component).toMatch(/WEBGL_lose_context/);
+    expect(component).toMatch(/deleteBuffer/);
+    expect(component).toMatch(/deleteProgram/);
+    expect(component).not.toMatch(/feGaussianBlur/);
+    expect(shell).toMatch(/ENTRY_MESH_COLORS/);
+    expect(ENTRY_MESH_COLORS.length).toBeGreaterThanOrEqual(4);
   });
 
   it("free icons are solid monochrome silhouettes", () => {
