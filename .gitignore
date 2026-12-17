@@ -1,0 +1,30 @@
+# Dependencies & build
+node_modules/
+dist/
+frontend/dist/
+server/dist/
+
+# Local data & secrets
+/data/
+*.db
+*.db-*
+*.db-journal
+*.db-shm
+*.db-wal
+.env
+.env.*
+!.env.example
+
+# Agent / editor tooling (never commit)
+AGENTS.md
+CLAUDE.md
+.cursor/
+.claude/
+.kiro/
+
+# OS / misc
+.DS_Store
+*.log
+coverage/
+.vite/
+*.tsbuildinfo

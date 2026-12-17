@@ -1,0 +1,61 @@
+name: ci
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: [self-hosted, loki]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install and typecheck
+        run: |
+          set -euo pipefail
+          npm ci --prefix server
+          npm ci --prefix frontend
+          npm run typecheck
+
+      - name: Unit and integration tests
+        run: |
+          set -euo pipefail
+          npm test
+
+      - name: Frontend and backend build
+        run: |
+          set -euo pipefail
+          npm run build
+
+      - name: Docker build and health smoke
+        run: |
+          set -euo pipefail
+          docker build -t bingo-ci:test .
+          name="bingo-ci-$$"
+          docker create --name "$name" \
+            -e SESSION_SECRET=ci-session-secret-value \
+            -e ADMIN_PASSWORD=ci-admin-password \
+            -e COOKIE_SECURE=false \
+            bingo-ci:test
+          docker start "$name"
+          ok=0
+          for i in $(seq 1 30); do
+            if docker exec "$name" node -e 'fetch("http://127.0.0.1:3000/health").then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))'; then
+              ok=1
+              break
+            fi
+            sleep 1
+          done
+          docker logs "$name" || true
+          docker rm -f "$name" >/dev/null
+          test "$ok" -eq 1
