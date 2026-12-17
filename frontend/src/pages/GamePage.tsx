@@ -47,14 +47,14 @@ export function GamePage({ data, onLeave }: Props) {
     ["--lightbar-red" as string]: "#ef4444",
     ["--lightbar-blue" as string]: "#3b82f6",
     color: game.theme.fg,
-    minHeight: "100dvh",
+    height: "100dvh",
   } as CSSProperties;
 
   return (
     <div
       style={style}
       className={cn(
-        "relative isolate flex min-h-dvh flex-col",
+        "relative isolate flex h-dvh flex-col overflow-hidden",
         isApple ? "font-apple" : "font-tactical",
       )}
     >

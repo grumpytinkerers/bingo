@@ -13,6 +13,16 @@ import { loadCard, saveCard } from "@/lib/storage";
 import type { GamePublic } from "@/types";
 import { cn } from "@/lib/utils";
 
+/** Layout contract: viewport-fit game board (asserted by layout.test.ts). */
+export const GAME_BOARD_SHELL =
+  "mx-auto flex h-full min-h-0 w-full max-w-none flex-1 flex-col overflow-hidden px-2 pt-1.5 sm:px-3 sm:pt-2";
+export const GAME_TOP_BAR =
+  "flex shrink-0 flex-nowrap items-center justify-between gap-1.5 sm:gap-2";
+export const GAME_BOARD_AREA =
+  "flex min-h-0 flex-1 items-center justify-center";
+export const GAME_BOARD_FRAME =
+  "bingo-board-frame relative grid grid-cols-5 grid-rows-[auto_repeat(5,minmax(0,1fr))] gap-1 sm:gap-1.5";
+
 type Props = {
   game: GamePublic;
   phrases: string[];
@@ -105,17 +115,17 @@ export function BingoBoard({
   const isTactical = !isApple;
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-2 pb-3 pt-2 sm:px-4 sm:pb-4 sm:pt-3">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 sm:mb-3">
+    <div className={GAME_BOARD_SHELL}>
+      <div className={GAME_TOP_BAR}>
         <h1
           className={cn(
-            "min-w-0 truncate text-xl tracking-tight sm:text-3xl",
+            "min-w-0 truncate text-base tracking-tight sm:text-xl md:text-2xl",
             isApple ? "font-semibold" : "font-black uppercase tracking-[0.14em]",
           )}
         >
           {game.name}
         </h1>
-        <div className="flex flex-wrap items-center justify-end gap-1.5">
+        <div className="flex shrink-0 flex-nowrap items-center justify-end gap-1 sm:gap-1.5">
           <Button variant="outline" size="sm" onClick={reset} type="button">
             <RotateCcw className="size-3.5" />
             Reset
@@ -128,84 +138,92 @@ export function BingoBoard({
         </div>
       </div>
 
-      {wins.length > 0 && (
+      <div className={GAME_BOARD_AREA}>
         <div
-          className="mb-2 flex items-center justify-center gap-1.5 text-sm font-semibold text-[var(--accent)] animate-banner sm:mb-3"
-          role="status"
+          className={cn(
+            GAME_BOARD_FRAME,
+            isApple
+              ? "rounded-2xl bg-white/70 p-1.5 shadow-sm backdrop-blur-sm sm:p-2"
+              : "rounded-lg border border-[var(--border)] bg-[color-mix(in_srgb,#0c121c_55%,transparent)] p-1 shadow-[0_8px_40px_rgba(0,0,0,0.35)] backdrop-blur-md sm:p-1.5",
+          )}
         >
-          <Trophy className="size-4" />
-          <span>BINGO</span>
-        </div>
-      )}
-
-      <div
-        className={cn(
-          "relative grid flex-1 grid-cols-5 gap-1 sm:gap-2",
-          isApple
-            ? "rounded-2xl bg-white/70 p-2 shadow-sm backdrop-blur-sm"
-            : "rounded-lg border border-[var(--border)] bg-[color-mix(in_srgb,#0c121c_55%,transparent)] p-1.5 shadow-[0_8px_40px_rgba(0,0,0,0.35)] backdrop-blur-md sm:p-2",
-        )}
-      >
-        {isTactical && (
-          <div
-            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-[var(--lightbar-red)] via-transparent to-[var(--lightbar-blue)] opacity-70"
-            aria-hidden
-          />
-        )}
-        {BINGO_LETTERS.map((letter, li) => (
-          <div
-            key={letter}
-            className={cn(
-              "flex h-9 items-center justify-center text-xl font-bold sm:h-12 sm:text-3xl md:h-14 md:text-4xl",
-              isApple ? "tracking-wide" : "uppercase tracking-[0.22em]",
-              isTactical && li % 2 === 0 && "text-[var(--lightbar-red)]",
-              isTactical && li % 2 === 1 && "text-[var(--lightbar-blue)]",
-            )}
-            style={isApple ? { color: "var(--accent)" } : undefined}
-          >
-            {letter}
-          </div>
-        ))}
-        {cells.map((cell, i) => {
-          const daubed = daubs[i];
-          const winning = winCells.has(i);
-          return (
-            <button
-              key={i}
-              type="button"
-              onClick={() => toggle(i)}
-              disabled={cell.free || called.length > 0}
-              className={cn(
-                "relative aspect-square overflow-hidden rounded-md border p-1 text-center text-[0.62rem] leading-tight transition sm:rounded-lg sm:p-2 sm:text-xs md:text-sm lg:text-base",
-                cell.free && "font-bold",
-                daubed
-                  ? "daubed border-[var(--accent)]/50"
-                  : isApple
-                    ? "bg-[var(--panel)]"
-                    : "bg-[color-mix(in_srgb,#121a26_70%,transparent)] backdrop-blur-sm",
-                winning && "ring-2 ring-[var(--accent)]",
-                isApple ? "border-black/10" : "border-[var(--border)]",
-              )}
-              aria-pressed={daubed}
+          {wins.length > 0 && (
+            <div
+              className="pointer-events-none absolute inset-x-0 top-1 z-20 flex items-center justify-center gap-1.5 text-sm font-semibold text-[var(--accent)] animate-banner"
+              role="status"
             >
-              <span className="relative z-10 line-clamp-4 font-medium">{cell.phrase}</span>
-              {daubed && !cell.free && (
-                <span
-                  className={cn(
-                    "pointer-events-none absolute inset-[14%] rounded-full opacity-85",
-                    isTactical && "daub-tactical",
-                  )}
-                  style={{
-                    background: isTactical
-                      ? "radial-gradient(circle, color-mix(in srgb, var(--accent) 70%, transparent) 0%, color-mix(in srgb, var(--lightbar-blue) 35%, transparent) 100%)"
-                      : "color-mix(in srgb, var(--accent) 55%, transparent)",
-                  }}
-                  aria-hidden
-                />
+              <Trophy className="size-4 drop-shadow" />
+              <span className="rounded bg-black/45 px-2 py-0.5 backdrop-blur-sm">
+                BINGO
+              </span>
+            </div>
+          )}
+
+          {isTactical && (
+            <div
+              className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-[var(--lightbar-red)] via-transparent to-[var(--lightbar-blue)] opacity-70"
+              aria-hidden
+            />
+          )}
+
+          {BINGO_LETTERS.map((letter, li) => (
+            <div
+              key={letter}
+              className={cn(
+                "bingo-letter flex min-h-0 items-center justify-center font-bold",
+                isApple ? "tracking-wide" : "uppercase tracking-[0.22em]",
+                isTactical && li % 2 === 0 && "text-[var(--lightbar-red)]",
+                isTactical && li % 2 === 1 && "text-[var(--lightbar-blue)]",
               )}
-            </button>
-          );
-        })}
+              style={isApple ? { color: "var(--accent)" } : undefined}
+            >
+              {letter}
+            </div>
+          ))}
+
+          {cells.map((cell, i) => {
+            const daubed = daubs[i];
+            const winning = winCells.has(i);
+            return (
+              <button
+                key={i}
+                type="button"
+                onClick={() => toggle(i)}
+                disabled={cell.free || called.length > 0}
+                className={cn(
+                  "bingo-cell relative min-h-0 overflow-hidden rounded-md border p-[clamp(0.2rem,1.5cqi,0.5rem)] text-center leading-tight transition sm:rounded-lg",
+                  cell.free && "font-bold",
+                  daubed
+                    ? "daubed border-[var(--accent)]/50"
+                    : isApple
+                      ? "bg-[var(--panel)]"
+                      : "bg-[color-mix(in_srgb,#121a26_70%,transparent)] backdrop-blur-sm",
+                  winning && "ring-2 ring-[var(--accent)]",
+                  isApple ? "border-black/10" : "border-[var(--border)]",
+                )}
+                aria-pressed={daubed}
+              >
+                <span className="bingo-cell-text relative z-10 font-medium">
+                  {cell.phrase}
+                </span>
+                {daubed && !cell.free && (
+                  <span
+                    className={cn(
+                      "pointer-events-none absolute inset-[14%] rounded-full opacity-85",
+                      isTactical && "daub-tactical",
+                    )}
+                    style={{
+                      background: isTactical
+                        ? "radial-gradient(circle, color-mix(in srgb, var(--accent) 70%, transparent) 0%, color-mix(in srgb, var(--lightbar-blue) 35%, transparent) 100%)"
+                        : "color-mix(in srgb, var(--accent) 55%, transparent)",
+                    }}
+                    aria-hidden
+                  />
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

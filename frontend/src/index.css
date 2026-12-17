@@ -12,6 +12,7 @@
 html,
 body,
 #root {
+  height: 100%;
   min-height: 100%;
 }
 
@@ -20,6 +21,36 @@ body {
   font-family: var(--font-body);
   background: #0b0f14;
   color: #e8eef5;
+}
+
+/* Viewport-fit bingo board: ~85–90% of available space, never below the fold. */
+.bingo-board-frame {
+  container-type: size;
+  width: min(94vw, calc((100dvh - 5.5rem) * 1.15));
+  height: min(calc(100dvh - 5.5rem), calc(94vw / 1.15));
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.bingo-letter {
+  font-size: clamp(1rem, 5.5cqi, 2.25rem);
+  line-height: 1;
+  padding-block: 0.15em;
+}
+
+.bingo-cell {
+  container-type: size;
+}
+
+.bingo-cell-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  overflow: hidden;
+  font-size: clamp(0.45rem, min(11cqi, 9cqh), 1.05rem);
+  line-height: 1.15;
+  word-break: break-word;
+  hyphens: auto;
 }
 
 .font-tactical {
