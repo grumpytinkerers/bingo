@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { LogOut } from "lucide-react";
+import { DoorOpen, Users } from "lucide-react";
 import { BingoBoard } from "@/components/BingoBoard";
 import { RoomPanel } from "@/components/RoomPanel";
 import { Button } from "@/components/ui/button";
 import type { EnterResponse } from "@/types";
 import type { CSSProperties } from "react";
+import { cn } from "@/lib/utils";
 
 type Props = {
   data: EnterResponse;
@@ -17,6 +18,11 @@ export function GamePage({ data, onLeave }: Props) {
   const [playerId, setPlayerId] = useState<string | null>(null);
   const [roomCode, setRoomCode] = useState<string | null>(null);
   const [roomWin, setRoomWin] = useState<string | null>(null);
+  const [roomsOpen, setRoomsOpen] = useState(false);
+
+  const isApple = game.theme.style === "apple";
+  const isTactical = !isApple;
+  const bgImage = (game.theme.backgroundImage || "").trim();
 
   async function leave() {
     await fetch("/api/leave", { method: "POST", credentials: "include" });
@@ -27,36 +33,95 @@ export function GamePage({ data, onLeave }: Props) {
     ["--bg" as string]: game.theme.bg,
     ["--fg" as string]: game.theme.fg,
     ["--accent" as string]: game.theme.accent,
-    ["--accent-fg" as string]: game.theme.style === "apple" ? "#ffffff" : "#0b0f14",
-    ["--panel" as string]:
-      game.theme.style === "apple" ? "#ffffff" : "color-mix(in srgb, #121820 90%, white 4%)",
-    ["--muted" as string]:
-      game.theme.style === "apple" ? "#e8e8ed" : "color-mix(in srgb, #1a2330 100%, white 2%)",
-    ["--muted-fg" as string]: game.theme.style === "apple" ? "#6e6e73" : "#9aa7b8",
-    ["--border" as string]:
-      game.theme.style === "apple" ? "rgba(0,0,0,0.08)" : "rgba(232,238,245,0.12)",
-    background:
-      game.theme.style === "apple"
-        ? `radial-gradient(ellipse at top, #ffffff 0%, ${game.theme.bg} 70%)`
-        : `radial-gradient(ellipse at top, #1a2330 0%, ${game.theme.bg} 60%)`,
+    ["--accent-fg" as string]: isApple ? "#ffffff" : "#0b0f14",
+    ["--panel" as string]: isApple
+      ? "#ffffff"
+      : "color-mix(in srgb, #0c121c 72%, transparent)",
+    ["--muted" as string]: isApple
+      ? "#e8e8ed"
+      : "color-mix(in srgb, #141c28 78%, transparent)",
+    ["--muted-fg" as string]: isApple ? "#6e6e73" : "#9aa7b8",
+    ["--border" as string]: isApple
+      ? "rgba(0,0,0,0.08)"
+      : "rgba(232,238,245,0.14)",
+    ["--lightbar-red" as string]: "#ef4444",
+    ["--lightbar-blue" as string]: "#3b82f6",
     color: game.theme.fg,
     minHeight: "100dvh",
   } as CSSProperties;
 
   return (
-    <div style={style} className={game.theme.style === "apple" ? "font-apple" : "font-tactical"}>
-      <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-3 py-3 sm:px-4">
-        <span className="text-xs uppercase tracking-[0.2em] opacity-60">Bingo</span>
-        <Button variant="ghost" size="sm" type="button" onClick={leave}>
-          <LogOut />
-          Leave
-        </Button>
-      </header>
+    <div
+      style={style}
+      className={cn(
+        "relative isolate flex min-h-dvh flex-col",
+        isApple ? "font-apple" : "font-tactical",
+      )}
+    >
+      {bgImage ? (
+        <>
+          <div
+            className="pointer-events-none fixed inset-0 -z-20 bg-cover bg-center bg-no-repeat"
+            style={{ backgroundImage: `url(${bgImage})` }}
+            aria-hidden
+          />
+          <div
+            className="pointer-events-none fixed inset-0 -z-10"
+            style={{
+              background: `
+                radial-gradient(ellipse at center, transparent 35%, rgba(0,0,0,0.55) 100%),
+                linear-gradient(180deg, rgba(7,11,18,0.55) 0%, rgba(7,11,18,0.35) 40%, rgba(7,11,18,0.7) 100%)
+              `,
+            }}
+            aria-hidden
+          />
+        </>
+      ) : (
+        <div
+          className="pointer-events-none fixed inset-0 -z-10"
+          style={{
+            background: isApple
+              ? `radial-gradient(ellipse at top, #ffffff 0%, ${game.theme.bg} 70%)`
+              : `radial-gradient(ellipse at top, #1a2330 0%, ${game.theme.bg} 60%)`,
+          }}
+          aria-hidden
+        />
+      )}
+
+      {isTactical && (
+        <div
+          className="pointer-events-none fixed inset-x-0 top-0 z-20 flex h-1"
+          aria-hidden
+        >
+          <span className="h-full flex-1 bg-[var(--lightbar-red)]/80" />
+          <span className="h-full flex-1 bg-[var(--lightbar-blue)]/80" />
+          <span className="h-full flex-1 bg-[var(--lightbar-red)]/80" />
+          <span className="h-full flex-1 bg-[var(--lightbar-blue)]/80" />
+        </div>
+      )}
 
       <BingoBoard
         game={game}
         phrases={phrases}
         called={called}
+        toolbarExtra={
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              type="button"
+              onClick={() => setRoomsOpen((o) => !o)}
+              aria-expanded={roomsOpen}
+            >
+              <Users className="size-3.5" />
+              Rooms
+            </Button>
+            <Button variant="ghost" size="sm" type="button" onClick={leave}>
+              <DoorOpen className="size-3.5" />
+              Switch Game
+            </Button>
+          </>
+        }
         onBingo={async () => {
           if (!playerId || !roomCode) return;
           await fetch(`/api/rooms/${roomCode}/bingo`, {
@@ -68,16 +133,29 @@ export function GamePage({ data, onLeave }: Props) {
         }}
       />
 
-      <RoomPanel
-        phrases={phrases}
-        called={called}
-        setCalled={setCalled}
-        playerId={playerId}
-        setPlayerId={setPlayerId}
-        roomWin={roomWin}
-        setRoomWin={setRoomWin}
-        onRoomReady={setRoomCode}
-      />
+      {roomsOpen && (
+        <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-center">
+          <button
+            type="button"
+            className="absolute inset-0 bg-black/50 backdrop-blur-[2px]"
+            aria-label="Close rooms"
+            onClick={() => setRoomsOpen(false)}
+          />
+          <div className="relative z-10 mx-3 mb-3 w-full max-w-lg overflow-hidden rounded-xl border border-[var(--border)] bg-[color-mix(in_srgb,#0c121c_92%,transparent)] shadow-2xl backdrop-blur-md sm:mb-0">
+            <RoomPanel
+              phrases={phrases}
+              called={called}
+              setCalled={setCalled}
+              playerId={playerId}
+              setPlayerId={setPlayerId}
+              roomWin={roomWin}
+              setRoomWin={setRoomWin}
+              onRoomReady={setRoomCode}
+              compact
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

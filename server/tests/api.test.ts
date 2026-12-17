@@ -42,6 +42,7 @@ describe("password gate", () => {
     expect(res.status).toBe(200);
     expect(res.body.game.slug).toBe("bodycam");
     expect(res.body.phrases.length).toBeGreaterThanOrEqual(49);
+    expect(res.body.game.theme.backgroundImage).toBe("/backgrounds/bodycam-bg.jpg");
     const raw = JSON.stringify(res.body);
     expect(raw).not.toMatch(/apple/i);
     expect(raw).not.toContain("Apple Keynote");
@@ -66,15 +67,19 @@ describe("password gate", () => {
 });
 
 describe("seeded games", () => {
-  it("seeds bodycam with >= 49 phrases", () => {
+  it("seeds bodycam with >= 49 phrases and police background", () => {
     expect(BODYCAM_PHRASES.length).toBeGreaterThanOrEqual(49);
-    const row = getDb().prepare("SELECT id FROM games WHERE slug = 'bodycam'").get() as {
-      id: number;
-    };
+    const row = getDb()
+      .prepare(
+        `SELECT id, background_image, theme_accent FROM games WHERE slug = 'bodycam'`,
+      )
+      .get() as { id: number; background_image: string; theme_accent: string };
     const c = getDb()
       .prepare("SELECT COUNT(*) AS c FROM phrases WHERE game_id = ?")
       .get(row.id) as { c: number };
     expect(c.c).toBeGreaterThanOrEqual(49);
+    expect(row.background_image).toBe("/backgrounds/bodycam-bg.jpg");
+    expect(row.theme_accent).toBe("#ef4444");
   });
 
   it("seeds apple with >= 40 phrases", () => {

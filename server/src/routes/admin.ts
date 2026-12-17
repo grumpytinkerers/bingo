@@ -90,6 +90,8 @@ adminRouter.post("/games", (req, res) => {
     freeLabel = "FREE",
     active = true,
   } = req.body ?? {};
+  const backgroundImage =
+    req.body?.backgroundImage ?? req.body?.background_image ?? "";
 
   if (!name || !slug || !password) {
     res.status(400).json({ error: "name, slug, and password are required" });
@@ -108,8 +110,8 @@ adminRouter.post("/games", (req, res) => {
   try {
     const result = getDb()
       .prepare(
-        `INSERT INTO games (name, slug, password_hash, theme_bg, theme_fg, theme_accent, theme_style, free_label, active)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO games (name, slug, password_hash, theme_bg, theme_fg, theme_accent, theme_style, background_image, free_label, active)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         String(name),
@@ -119,6 +121,7 @@ adminRouter.post("/games", (req, res) => {
         String(themeFg),
         String(themeAccent),
         String(themeStyle),
+        String(backgroundImage),
         String(freeLabel),
         active ? 1 : 0,
       );
@@ -156,6 +159,12 @@ adminRouter.patch("/games/:id", (req, res) => {
   const theme_fg = body.themeFg !== undefined ? String(body.themeFg) : game.theme_fg;
   const theme_accent = body.themeAccent !== undefined ? String(body.themeAccent) : game.theme_accent;
   const theme_style = body.themeStyle !== undefined ? String(body.themeStyle) : game.theme_style;
+  const background_image =
+    body.backgroundImage !== undefined
+      ? String(body.backgroundImage)
+      : body.background_image !== undefined
+        ? String(body.background_image)
+        : game.background_image;
   const free_label = body.freeLabel !== undefined ? String(body.freeLabel) : game.free_label;
   const active = body.active !== undefined ? (body.active ? 1 : 0) : game.active;
   let password_hash = game.password_hash;
@@ -167,9 +176,21 @@ adminRouter.patch("/games/:id", (req, res) => {
     getDb()
       .prepare(
         `UPDATE games SET name=?, slug=?, password_hash=?, theme_bg=?, theme_fg=?, theme_accent=?,
-         theme_style=?, free_label=?, active=?, updated_at=datetime('now') WHERE id=?`,
+         theme_style=?, background_image=?, free_label=?, active=?, updated_at=datetime('now') WHERE id=?`,
       )
-      .run(name, slug, password_hash, theme_bg, theme_fg, theme_accent, theme_style, free_label, active, id);
+      .run(
+        name,
+        slug,
+        password_hash,
+        theme_bg,
+        theme_fg,
+        theme_accent,
+        theme_style,
+        background_image,
+        free_label,
+        active,
+        id,
+      );
     const updated = getDb().prepare("SELECT * FROM games WHERE id = ?").get(id) as GameRow;
     res.json({ game: adminGame(updated) });
   } catch (err) {

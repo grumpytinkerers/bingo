@@ -5,6 +5,8 @@
   --font-display: "Bebas Neue", sans-serif;
   --font-body: "IBM Plex Sans", sans-serif;
   --font-apple: "Inter", system-ui, sans-serif;
+  --lightbar-red: #ef4444;
+  --lightbar-blue: #3b82f6;
 }
 
 html,
@@ -49,7 +51,11 @@ body {
 }
 
 .daubed {
-  transition: background-color 180ms ease, transform 120ms ease;
+  transition: background-color 180ms ease, transform 120ms ease, border-color 180ms ease;
+}
+
+.daub-tactical {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--lightbar-blue) 40%, transparent);
 }
 
 button:active.daubed,

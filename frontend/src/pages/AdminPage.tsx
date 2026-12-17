@@ -11,7 +11,13 @@ type GameAdmin = {
   id: number;
   name: string;
   slug: string;
-  theme: { bg: string; fg: string; accent: string; style: string };
+  theme: {
+    bg: string;
+    fg: string;
+    accent: string;
+    style: string;
+    backgroundImage?: string;
+  };
   freeLabel: string;
   active: boolean;
   phraseCount: number;
@@ -38,8 +44,10 @@ export function AdminPage() {
     themeFg: "#e8eef5",
     themeAccent: "#c9a227",
     themeStyle: "custom",
+    backgroundImage: "",
     freeLabel: "FREE",
   });
+  const [editBg, setEditBg] = useState("");
 
   const refreshStatus = useCallback(async () => {
     const res = await fetch("/api/admin/status", { credentials: "include" });
@@ -61,8 +69,13 @@ export function AdminPage() {
     if (status?.authenticated) void loadGames();
   }, [status?.authenticated, loadGames]);
 
-  async function loadPhrases(id: number) {
+  async function loadPhrases(id: number, backgroundImage?: string) {
     setSelected(id);
+    setEditBg(
+      backgroundImage !== undefined
+        ? backgroundImage
+        : games.find((g) => g.id === id)?.theme.backgroundImage || "",
+    );
     const res = await fetch(`/api/admin/games/${id}/phrases`, { credentials: "include" });
     const data = await res.json();
     setPhrases(data.phrases || []);
@@ -103,7 +116,7 @@ export function AdminPage() {
       return;
     }
     await loadGames();
-    await loadPhrases(data.game.id);
+    await loadPhrases(data.game.id, data.game.theme?.backgroundImage || "");
   }
 
   async function saveGame(game: GameAdmin, patch: Record<string, unknown>) {
@@ -258,7 +271,7 @@ export function AdminPage() {
                 <button
                   type="button"
                   className="w-full text-left"
-                  onClick={() => void loadPhrases(g.id)}
+                  onClick={() => void loadPhrases(g.id, g.theme.backgroundImage || "")}
                 >
                   <div className="font-medium">{g.name}</div>
                   <div className="text-xs opacity-60">
@@ -356,6 +369,11 @@ export function AdminPage() {
                 onChange={(e) => setDraft({ ...draft, themeStyle: e.target.value })}
               />
               <Input
+                placeholder="Background image URL (optional)"
+                value={draft.backgroundImage}
+                onChange={(e) => setDraft({ ...draft, backgroundImage: e.target.value })}
+              />
+              <Input
                 placeholder="Free label"
                 value={draft.freeLabel}
                 onChange={(e) => setDraft({ ...draft, freeLabel: e.target.value })}
@@ -373,6 +391,28 @@ export function AdminPage() {
           {!selected && <p className="text-sm opacity-60">Select a game to edit phrases.</p>}
           {selected && (
             <>
+              <div className="rounded-lg border border-white/10 p-3">
+                <Label htmlFor="bg-image">Background image</Label>
+                <div className="mt-1 flex gap-2">
+                  <Input
+                    id="bg-image"
+                    value={editBg}
+                    onChange={(e) => setEditBg(e.target.value)}
+                    placeholder="/backgrounds/example.jpg"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      const g = games.find((x) => x.id === selected);
+                      if (g) void saveGame(g, { backgroundImage: editBg });
+                    }}
+                  >
+                    <Save />
+                    Save
+                  </Button>
+                </div>
+              </div>
               <div className="flex gap-2">
                 <Input
                   value={newPhrase}

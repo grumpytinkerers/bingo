@@ -6,8 +6,12 @@ import { defineConfig } from "vite";
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 
+// Vite copies frontend/public/** into dist/ as-is, so
+// public/backgrounds/bodycam-bg.jpg is served at /backgrounds/bodycam-bg.jpg
+// in both `vite` and production (Express STATIC_DIR = frontend/dist).
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  publicDir: "public",
   resolve: {
     alias: {
       "@": path.resolve(rootDir, "./src"),

@@ -3,6 +3,8 @@ export type GameTheme = {
   fg: string;
   accent: string;
   style: string;
+  /** Optional full-page CSS background image URL (e.g. /backgrounds/bodycam-bg.jpg). */
+  backgroundImage?: string;
 };
 
 export type GamePublic = {

@@ -3,6 +3,7 @@ import { Megaphone, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 
 type Player = { id: string; name: string; bingo: boolean };
 
@@ -15,6 +16,7 @@ type Props = {
   roomWin: string | null;
   setRoomWin: (name: string | null) => void;
   onRoomReady: (code: string | null) => void;
+  compact?: boolean;
 };
 
 export function RoomPanel({
@@ -26,6 +28,7 @@ export function RoomPanel({
   roomWin,
   setRoomWin,
   onRoomReady,
+  compact = false,
 }: Props) {
   const [activeCode, setActiveCode] = useState("");
   const [joinCode, setJoinCode] = useState("");
@@ -120,15 +123,20 @@ export function RoomPanel({
   }
 
   return (
-    <aside className="mx-auto w-full max-w-3xl border-t border-[var(--border)] px-3 py-4 sm:px-4">
+    <aside
+      className={cn(
+        "w-full",
+        compact ? "px-3 py-3 sm:px-4 sm:py-4" : "mx-auto max-w-3xl border-t border-[var(--border)] px-3 py-4 sm:px-4",
+      )}
+    >
       <div className="mb-3 flex items-center gap-2">
         <Users className="size-4 opacity-70" />
-        <h2 className="font-semibold">Synced room</h2>
+        <h2 className="font-semibold">Rooms</h2>
       </div>
 
       {!activeCode && (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <Button type="button" onClick={createRoom}>
+          <Button type="button" size="sm" onClick={createRoom}>
             Create room
           </Button>
           <form onSubmit={joinRoom} className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-end">
@@ -151,7 +159,7 @@ export function RoomPanel({
                 placeholder="Your name"
               />
             </div>
-            <Button type="submit" variant="outline">
+            <Button type="submit" size="sm" variant="outline">
               Join
             </Button>
           </form>
@@ -162,7 +170,7 @@ export function RoomPanel({
         <div className="flex flex-col gap-3">
           <p className="text-sm">
             Room <span className="font-mono font-bold tracking-widest">{activeCode}</span>
-            {hostToken ? " (you are host)" : playerId ? " (joined)" : ""}
+            {hostToken ? " (host)" : playerId ? " (joined)" : ""}
           </p>
           {roomWin && (
             <p className="rounded-md border border-[var(--accent)] bg-[var(--accent)]/10 px-3 py-2 text-sm font-medium">
@@ -185,8 +193,8 @@ export function RoomPanel({
                   ))}
                 </datalist>
               </div>
-              <Button type="button" onClick={call}>
-                <Megaphone />
+              <Button type="button" size="sm" onClick={call}>
+                <Megaphone className="size-3.5" />
                 Call
               </Button>
             </div>
@@ -194,7 +202,7 @@ export function RoomPanel({
           {called.length > 0 && (
             <div>
               <p className="mb-1 text-xs uppercase tracking-wide opacity-60">Called</p>
-              <ul className="flex flex-wrap gap-2 text-sm">
+              <ul className="flex max-h-28 flex-wrap gap-2 overflow-auto text-sm">
                 {called.map((p) => (
                   <li key={p} className="rounded-md bg-[var(--muted)] px-2 py-1">
                     {p}

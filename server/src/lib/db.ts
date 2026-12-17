@@ -4,6 +4,17 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { APPLE_PHRASES, BODYCAM_PHRASES } from "./seed-phrases.js";
 
+export const BODYCAM_BACKGROUND = "/backgrounds/bodycam-bg.jpg";
+
+/** Police / bodycam theme tokens applied on seed and startup backfill. */
+export const BODYCAM_THEME = {
+  bg: "#070b12",
+  fg: "#e8eef5",
+  accent: "#ef4444",
+  style: "tactical",
+  backgroundImage: BODYCAM_BACKGROUND,
+} as const;
+
 export type GameRow = {
   id: number;
   name: string;
@@ -13,6 +24,7 @@ export type GameRow = {
   theme_fg: string;
   theme_accent: string;
   theme_style: string;
+  background_image: string;
   free_label: string;
   active: number;
   created_at: string;
@@ -54,6 +66,7 @@ export function initDb(dbPath: string): DatabaseSync {
       theme_fg TEXT NOT NULL DEFAULT '#e8eef5',
       theme_accent TEXT NOT NULL DEFAULT '#c9a227',
       theme_style TEXT NOT NULL DEFAULT 'tactical',
+      background_image TEXT NOT NULL DEFAULT '',
       free_label TEXT NOT NULL DEFAULT 'FREE',
       active INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -70,8 +83,58 @@ export function initDb(dbPath: string): DatabaseSync {
     CREATE INDEX IF NOT EXISTS idx_phrases_game ON phrases(game_id);
   `);
 
+  migrateSchema();
   seedIfEmpty();
+  backfillBodycamTheme();
   return db;
+}
+
+function tableColumns(table: string): Set<string> {
+  const rows = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+  return new Set(rows.map((r) => r.name));
+}
+
+/** Additive migrations for existing /data/bingo.db files. */
+export function migrateSchema(): void {
+  const cols = tableColumns("games");
+  if (!cols.has("background_image")) {
+    db.exec("ALTER TABLE games ADD COLUMN background_image TEXT NOT NULL DEFAULT ''");
+  }
+}
+
+/**
+ * When an existing bodycam row has an empty background_image, set the police
+ * background path and refreshed theme tokens so live odin picks them up without
+ * wiping the database.
+ */
+export function backfillBodycamTheme(): void {
+  const row = db
+    .prepare(
+      `SELECT id, background_image FROM games WHERE slug = 'bodycam'`,
+    )
+    .get() as { id: number; background_image: string | null } | undefined;
+  if (!row) return;
+
+  const current = (row.background_image ?? "").trim();
+  if (current !== "") return;
+
+  db.prepare(
+    `UPDATE games SET
+       background_image = ?,
+       theme_bg = ?,
+       theme_fg = ?,
+       theme_accent = ?,
+       theme_style = ?,
+       updated_at = datetime('now')
+     WHERE id = ?`,
+  ).run(
+    BODYCAM_THEME.backgroundImage,
+    BODYCAM_THEME.bg,
+    BODYCAM_THEME.fg,
+    BODYCAM_THEME.accent,
+    BODYCAM_THEME.style,
+    row.id,
+  );
 }
 
 function seedIfEmpty(): void {
@@ -79,8 +142,8 @@ function seedIfEmpty(): void {
   if (count.c > 0) return;
 
   const insertGame = db.prepare(`
-    INSERT INTO games (name, slug, password_hash, theme_bg, theme_fg, theme_accent, theme_style, free_label, active)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+    INSERT INTO games (name, slug, password_hash, theme_bg, theme_fg, theme_accent, theme_style, background_image, free_label, active)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
   `);
   const insertPhrase = db.prepare(
     "INSERT INTO phrases (game_id, text, sort_order) VALUES (?, ?, ?)",
@@ -90,10 +153,11 @@ function seedIfEmpty(): void {
     "Bodycam Bingo",
     "bodycam",
     bcrypt.hashSync("bodycam", 10),
-    "#0b0f14",
-    "#e8eef5",
-    "#c9a227",
-    "tactical",
+    BODYCAM_THEME.bg,
+    BODYCAM_THEME.fg,
+    BODYCAM_THEME.accent,
+    BODYCAM_THEME.style,
+    BODYCAM_THEME.backgroundImage,
     "FREE",
   );
   BODYCAM_PHRASES.forEach((text, i) => {
@@ -108,6 +172,7 @@ function seedIfEmpty(): void {
     "#1d1d1f",
     "#0071e3",
     "apple",
+    "",
     "FREE",
   );
   APPLE_PHRASES.forEach((text, i) => {
@@ -141,6 +206,7 @@ export function publicGame(game: GameRow) {
       fg: game.theme_fg,
       accent: game.theme_accent,
       style: game.theme_style,
+      backgroundImage: game.background_image || "",
     },
     freeLabel: game.free_label,
   };
