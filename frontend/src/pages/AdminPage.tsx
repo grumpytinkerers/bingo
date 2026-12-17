@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Loader2, Plus, Save, Trash2 } from "lucide-react";
+import { LiquidGlassShell } from "@/components/LiquidGlassShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -211,7 +212,7 @@ export function AdminPage() {
 
   if (!status) {
     return (
-      <div className="flex min-h-dvh items-center justify-center">
+      <div className="flex h-dvh items-center justify-center overflow-hidden bg-[#000000] text-white">
         <Loader2 className="animate-spin" />
       </div>
     );
@@ -219,32 +220,40 @@ export function AdminPage() {
 
   if (!status.authenticated) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-[#0b0f14] px-4 text-[#e8eef5]">
-        <form onSubmit={authSubmit} className="w-full max-w-md rounded-xl border border-white/10 p-6">
-          <h1 className="mb-2 text-2xl font-bold">Admin</h1>
-          <p className="mb-4 text-sm opacity-70">
+      <LiquidGlassShell>
+        <form onSubmit={authSubmit} className="liquid-glass-card w-full text-white">
+          <h1 className="mb-2 text-2xl font-bold tracking-tight text-white">Admin</h1>
+          <p className="mb-5 text-sm text-white/55">
             {status.needsSetup
               ? "Set an admin password (min 8 characters)."
               : "Sign in with the admin password."}
           </p>
-          <Label htmlFor="admin-pass">Password</Label>
+          <Label htmlFor="admin-pass" className="text-white/90">
+            Password
+          </Label>
           <Input
             id="admin-pass"
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 border-white/15 bg-[#121820]"
+            className="liquid-glass-input mt-1 border-white/[0.10] bg-white/[0.06] text-white focus:border-white/30 focus:bg-white/[0.09] focus-visible:ring-0"
             required
           />
           {error && <p className="mt-2 text-sm text-red-400">{error}</p>}
-          <Button type="submit" className="mt-4 w-full">
+          <Button
+            type="submit"
+            className="liquid-glass-cta mt-5 w-full bg-white text-zinc-950 hover:bg-zinc-100 focus-visible:ring-white/40"
+          >
             {status.needsSetup ? "Create admin" : "Sign in"}
           </Button>
-          <Link to="/" className="mt-4 block text-center text-sm opacity-60 hover:opacity-100">
+          <Link
+            to="/"
+            className="mt-5 block text-center text-sm text-white/40 transition-colors hover:text-white/70"
+          >
             Back to Bingo
           </Link>
         </form>
-      </div>
+      </LiquidGlassShell>
     );
   }
 

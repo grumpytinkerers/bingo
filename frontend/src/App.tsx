@@ -30,7 +30,7 @@ function Home() {
 
   if (loading) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-[#0b0f14] text-[#e8eef5]">
+      <div className="flex h-dvh items-center justify-center overflow-hidden bg-[#000000] text-white">
         <Loader2 className="animate-spin" />
       </div>
     );

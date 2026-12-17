@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from "react";
-import { KeyRound, Loader2 } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LiquidGlassShell } from "@/components/LiquidGlassShell";
 import type { EnterResponse } from "@/types";
 
 type Props = {
@@ -39,24 +41,21 @@ export function PasswordGate({ onEntered }: Props) {
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-[radial-gradient(ellipse_at_top,#1a2330_0%,#0b0f14_55%)] px-4">
+    <LiquidGlassShell>
       <form
         onSubmit={onSubmit}
         autoComplete="off"
         data-form-type="other"
-        className="w-full max-w-md rounded-2xl border border-white/10 bg-[#121820]/90 p-8 shadow-2xl backdrop-blur"
+        className="liquid-glass-card w-full"
       >
         <div className="mb-6 flex flex-col gap-2 text-center">
-          <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-[#c9a227]/15 text-[#c9a227]">
-            <KeyRound className="size-6" />
-          </div>
-          <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold tracking-tight text-[#e8eef5]">
+          <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold tracking-tight text-white">
             GRMPY BINGO
           </h1>
-          <p className="text-sm text-[#9aa7b8]">Enter the game code to open your board.</p>
+          <p className="text-sm text-white/55">Enter the game code to open your board.</p>
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor="game-code" className="text-[#e8eef5]">
+          <Label htmlFor="game-code" className="text-white/90">
             Game code
           </Label>
           <Input
@@ -77,7 +76,7 @@ export function PasswordGate({ onEntered }: Props) {
             value={gameCode}
             onChange={(e) => setGameCode(e.target.value)}
             required
-            className="game-code-input border-white/15 bg-[#0b0f14] text-[#e8eef5]"
+            className="game-code-input liquid-glass-input border-white/[0.10] bg-white/[0.06] text-white focus:border-white/30 focus:bg-white/[0.09] focus-visible:ring-0"
           />
         </div>
         {error && (
@@ -85,11 +84,21 @@ export function PasswordGate({ onEntered }: Props) {
             {error}
           </p>
         )}
-        <Button type="submit" className="mt-6 w-full" disabled={loading}>
+        <Button
+          type="submit"
+          className="liquid-glass-cta mt-6 w-full bg-white text-zinc-950 hover:bg-zinc-100 focus-visible:ring-white/40"
+          disabled={loading}
+        >
           {loading ? <Loader2 className="animate-spin" /> : null}
           Enter
         </Button>
+        <Link
+          to="/admin"
+          className="mt-5 block text-center text-sm text-white/40 transition-colors hover:text-white/70"
+        >
+          Admin
+        </Link>
       </form>
-    </div>
+    </LiquidGlassShell>
   );
 }
