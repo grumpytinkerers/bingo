@@ -112,11 +112,18 @@ export function GamePage({ data, onLeave }: Props) {
               type="button"
               onClick={() => setRoomsOpen((o) => !o)}
               aria-expanded={roomsOpen}
+              className="max-sm:portrait:min-h-10 max-sm:portrait:flex-1 max-sm:portrait:px-2"
             >
               <Users className="size-3.5" />
               Rooms
             </Button>
-            <Button variant="ghost" size="sm" type="button" onClick={leave}>
+            <Button
+              variant="ghost"
+              size="sm"
+              type="button"
+              onClick={leave}
+              className="max-sm:portrait:min-h-10 max-sm:portrait:flex-1 max-sm:portrait:px-2"
+            >
               <DoorOpen className="size-3.5" />
               Switch Game
             </Button>

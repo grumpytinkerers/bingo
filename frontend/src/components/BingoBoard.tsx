@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { RefreshCw, RotateCcw, Sparkles, Trophy } from "lucide-react";
+import { Check, RefreshCw, RotateCcw, Sparkles, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   BINGO_LETTERS,
@@ -16,8 +16,13 @@ import { cn } from "@/lib/utils";
 /** Layout contract: viewport-fit game board (asserted by layout.test.ts). */
 export const GAME_BOARD_SHELL =
   "mx-auto flex h-full min-h-0 w-full max-w-none flex-1 flex-col overflow-hidden px-2 pt-1.5 sm:px-3 sm:pt-2";
+/** Compact single row on sm+/landscape; two-row toolbar on narrow portrait. */
 export const GAME_TOP_BAR =
-  "flex shrink-0 flex-nowrap items-center justify-between gap-1.5 sm:gap-2";
+  "flex shrink-0 flex-row flex-nowrap items-center justify-between gap-1.5 sm:gap-2 max-sm:portrait:flex-col max-sm:portrait:flex-wrap max-sm:portrait:items-stretch max-sm:portrait:gap-2";
+export const GAME_TOP_BAR_TITLE =
+  "min-w-0 truncate text-base tracking-tight sm:text-xl md:text-2xl max-sm:portrait:w-full max-sm:portrait:text-center max-sm:portrait:text-lg";
+export const GAME_TOP_BAR_ACTIONS =
+  "flex shrink-0 flex-nowrap items-center justify-end gap-1 sm:gap-1.5 max-sm:portrait:w-full max-sm:portrait:justify-evenly max-sm:portrait:gap-1.5";
 export const GAME_BOARD_AREA =
   "flex min-h-0 flex-1 items-center justify-center";
 export const GAME_BOARD_FRAME =
@@ -120,18 +125,29 @@ export function BingoBoard({
       <div className={GAME_TOP_BAR}>
         <h1
           className={cn(
-            "min-w-0 truncate text-base tracking-tight sm:text-xl md:text-2xl",
+            GAME_TOP_BAR_TITLE,
             isApple ? "font-semibold" : "font-black uppercase tracking-[0.14em]",
           )}
         >
           {game.name}
         </h1>
-        <div className="flex shrink-0 flex-nowrap items-center justify-end gap-1 sm:gap-1.5">
-          <Button variant="outline" size="sm" onClick={reset} type="button">
+        <div className={GAME_TOP_BAR_ACTIONS}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={reset}
+            type="button"
+            className="max-sm:portrait:min-h-10 max-sm:portrait:flex-1 max-sm:portrait:px-2"
+          >
             <RotateCcw className="size-3.5" />
             Reset
           </Button>
-          <Button size="sm" onClick={newCard} type="button">
+          <Button
+            size="sm"
+            onClick={newCard}
+            type="button"
+            className="max-sm:portrait:min-h-10 max-sm:portrait:flex-1 max-sm:portrait:px-2"
+          >
             <RefreshCw className="size-3.5" />
             New Card
           </Button>
@@ -185,6 +201,7 @@ export function BingoBoard({
           {cells.map((cell, i) => {
             const daubed = daubs[i];
             const winning = winCells.has(i);
+            const selected = daubed && !cell.free;
             return (
               <button
                 key={i}
@@ -192,15 +209,18 @@ export function BingoBoard({
                 onClick={() => toggle(i)}
                 disabled={cell.free || called.length > 0}
                 className={cn(
-                  "bingo-cell relative min-h-0 overflow-hidden rounded-md border p-[clamp(0.2rem,1.5cqi,0.5rem)] text-center leading-tight transition sm:rounded-lg",
+                  "bingo-cell relative min-h-0 overflow-hidden rounded-md border p-[clamp(0.2rem,1.5cqi,0.5rem)] text-center leading-tight sm:rounded-lg",
                   cell.free && "font-bold",
-                  daubed
-                    ? "daubed border-[var(--accent)]/50"
+                  selected
+                    ? cn("daubed", isTactical ? "daub-tactical" : "daub-apple")
                     : isApple
-                      ? "bg-[var(--panel)]"
-                      : "bg-[color-mix(in_srgb,#121a26_70%,transparent)] backdrop-blur-sm",
-                  winning && "ring-2 ring-[var(--accent)]",
-                  isApple ? "border-black/10" : "border-[var(--border)]",
+                      ? "bg-[var(--panel)] border-black/10"
+                      : "border-[var(--border)] bg-[color-mix(in_srgb,#121a26_70%,transparent)] backdrop-blur-sm",
+                  cell.free &&
+                    (isApple
+                      ? "border-black/10 bg-[var(--panel)]"
+                      : "border-[var(--border)] bg-[color-mix(in_srgb,#121a26_70%,transparent)] backdrop-blur-sm"),
+                  winning && "daub-win",
                 )}
                 aria-pressed={daubed}
                 aria-label={cell.free ? cell.phrase : undefined}
@@ -228,17 +248,10 @@ export function BingoBoard({
                     {cell.phrase}
                   </span>
                 )}
-                {daubed && !cell.free && (
-                  <span
-                    className={cn(
-                      "pointer-events-none absolute inset-[14%] rounded-full opacity-85",
-                      isTactical && "daub-tactical",
-                    )}
-                    style={{
-                      background: isTactical
-                        ? "radial-gradient(circle, color-mix(in srgb, var(--accent) 70%, transparent) 0%, color-mix(in srgb, var(--lightbar-blue) 35%, transparent) 100%)"
-                        : "color-mix(in srgb, var(--accent) 55%, transparent)",
-                    }}
+                {selected && (
+                  <Check
+                    className="bingo-daub-check pointer-events-none absolute top-[clamp(0.1rem,2.5cqi,0.35rem)] right-[clamp(0.1rem,2.5cqi,0.35rem)] z-20 size-[clamp(0.55rem,14cqi,0.9rem)] text-[var(--accent)] drop-shadow-sm"
+                    strokeWidth={2.75}
                     aria-hidden
                   />
                 )}
