@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   BODYCAM_BACKGROUND,
+  BODYCAM_FREE_ICON,
   BODYCAM_THEME,
   closeDb,
   getDb,
@@ -111,5 +112,89 @@ describe("bodycam background_image startup backfill", () => {
     const res = await request(app).post("/api/enter").send({ password: "bodycam" });
     expect(res.status).toBe(200);
     expect(res.body.game.theme.backgroundImage).toBe(BODYCAM_BACKGROUND);
+  });
+});
+
+describe("bodycam free_icon startup backfill", () => {
+  it("backfills empty free_icon on existing bodycam row without wiping other data", () => {
+    initDb(dbPath);
+
+    const seeded = getDb()
+      .prepare(
+        `SELECT id, free_icon, background_image, theme_accent, name
+         FROM games WHERE slug = 'bodycam'`,
+      )
+      .get() as {
+      id: number;
+      free_icon: string;
+      background_image: string;
+      theme_accent: string;
+      name: string;
+    };
+    expect(seeded.free_icon).toBe(BODYCAM_FREE_ICON);
+
+    getDb()
+      .prepare(`UPDATE games SET free_icon = '' WHERE id = ?`)
+      .run(seeded.id);
+
+    const cleared = getDb()
+      .prepare(
+        `SELECT free_icon, background_image, theme_accent, name FROM games WHERE id = ?`,
+      )
+      .get(seeded.id) as {
+      free_icon: string;
+      background_image: string;
+      theme_accent: string;
+      name: string;
+    };
+    expect(cleared.free_icon).toBe("");
+    expect(cleared.background_image).toBe(seeded.background_image);
+    expect(cleared.theme_accent).toBe(seeded.theme_accent);
+    expect(cleared.name).toBe(seeded.name);
+
+    closeDb();
+    initDb(dbPath);
+
+    const backfilled = getDb()
+      .prepare(
+        `SELECT free_icon, background_image, theme_accent, name
+         FROM games WHERE slug = 'bodycam'`,
+      )
+      .get() as {
+      free_icon: string;
+      background_image: string;
+      theme_accent: string;
+      name: string;
+    };
+
+    expect(backfilled.free_icon).toBe(BODYCAM_THEME.freeIcon);
+    expect(backfilled.background_image).toBe(seeded.background_image);
+    expect(backfilled.theme_accent).toBe(seeded.theme_accent);
+    expect(backfilled.name).toBe(seeded.name);
+  });
+
+  it("does not overwrite a custom free_icon already set on bodycam", () => {
+    initDb(dbPath);
+    getDb()
+      .prepare(`UPDATE games SET free_icon = ? WHERE slug = 'bodycam'`)
+      .run("/icons/custom-badge.svg");
+
+    closeDb();
+    initDb(dbPath);
+
+    const row = getDb()
+      .prepare(`SELECT free_icon FROM games WHERE slug = 'bodycam'`)
+      .get() as { free_icon: string };
+    expect(row.free_icon).toBe("/icons/custom-badge.svg");
+  });
+
+  it("exposes freeIcon on the enter API theme payload", async () => {
+    initDb(dbPath);
+    const { createApp } = await import("../src/app.js");
+    const request = (await import("supertest")).default;
+    const app = createApp();
+    const res = await request(app).post("/api/enter").send({ password: "bodycam" });
+    expect(res.status).toBe(200);
+    expect(res.body.game.theme.freeIcon).toBe(BODYCAM_FREE_ICON);
   });
 });

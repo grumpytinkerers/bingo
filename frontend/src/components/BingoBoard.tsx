@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { RefreshCw, RotateCcw, Trophy } from "lucide-react";
+import { RefreshCw, RotateCcw, Sparkles, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   BINGO_LETTERS,
@@ -113,6 +113,7 @@ export function BingoBoard({
 
   const isApple = game.theme.style === "apple";
   const isTactical = !isApple;
+  const freeIcon = (game.theme.freeIcon || "").trim();
 
   return (
     <div className={GAME_BOARD_SHELL}>
@@ -202,10 +203,29 @@ export function BingoBoard({
                   isApple ? "border-black/10" : "border-[var(--border)]",
                 )}
                 aria-pressed={daubed}
+                aria-label={cell.free ? cell.phrase : undefined}
               >
-                <span className="bingo-cell-text relative z-10 font-medium">
-                  {cell.phrase}
-                </span>
+                {cell.free ? (
+                  <span className="bingo-free relative z-10 flex h-full w-full flex-col items-center justify-center gap-[0.15em]">
+                    {freeIcon ? (
+                      <span
+                        className="bingo-free-icon"
+                        style={{
+                          maskImage: `url(${freeIcon})`,
+                          WebkitMaskImage: `url(${freeIcon})`,
+                        }}
+                        aria-hidden
+                      />
+                    ) : (
+                      <Sparkles className="bingo-free-lucide" aria-hidden />
+                    )}
+                    <span className="bingo-free-label">{cell.phrase}</span>
+                  </span>
+                ) : (
+                  <span className="bingo-cell-text relative z-10 font-medium">
+                    {cell.phrase}
+                  </span>
+                )}
                 {daubed && !cell.free && (
                   <span
                     className={cn(

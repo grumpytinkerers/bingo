@@ -17,6 +17,7 @@ type GameAdmin = {
     accent: string;
     style: string;
     backgroundImage?: string;
+    freeIcon?: string;
   };
   freeLabel: string;
   active: boolean;
@@ -45,9 +46,11 @@ export function AdminPage() {
     themeAccent: "#c9a227",
     themeStyle: "custom",
     backgroundImage: "",
+    freeIcon: "",
     freeLabel: "FREE",
   });
   const [editBg, setEditBg] = useState("");
+  const [editFreeIcon, setEditFreeIcon] = useState("");
 
   const refreshStatus = useCallback(async () => {
     const res = await fetch("/api/admin/status", { credentials: "include" });
@@ -69,12 +72,20 @@ export function AdminPage() {
     if (status?.authenticated) void loadGames();
   }, [status?.authenticated, loadGames]);
 
-  async function loadPhrases(id: number, backgroundImage?: string) {
+  async function loadPhrases(
+    id: number,
+    backgroundImage?: string,
+    freeIcon?: string,
+  ) {
     setSelected(id);
+    const game = games.find((g) => g.id === id);
     setEditBg(
       backgroundImage !== undefined
         ? backgroundImage
-        : games.find((g) => g.id === id)?.theme.backgroundImage || "",
+        : game?.theme.backgroundImage || "",
+    );
+    setEditFreeIcon(
+      freeIcon !== undefined ? freeIcon : game?.theme.freeIcon || "",
     );
     const res = await fetch(`/api/admin/games/${id}/phrases`, { credentials: "include" });
     const data = await res.json();
@@ -116,7 +127,11 @@ export function AdminPage() {
       return;
     }
     await loadGames();
-    await loadPhrases(data.game.id, data.game.theme?.backgroundImage || "");
+    await loadPhrases(
+      data.game.id,
+      data.game.theme?.backgroundImage || "",
+      data.game.theme?.freeIcon || "",
+    );
   }
 
   async function saveGame(game: GameAdmin, patch: Record<string, unknown>) {
@@ -271,7 +286,13 @@ export function AdminPage() {
                 <button
                   type="button"
                   className="w-full text-left"
-                  onClick={() => void loadPhrases(g.id, g.theme.backgroundImage || "")}
+                  onClick={() =>
+                    void loadPhrases(
+                      g.id,
+                      g.theme.backgroundImage || "",
+                      g.theme.freeIcon || "",
+                    )
+                  }
                 >
                   <div className="font-medium">{g.name}</div>
                   <div className="text-xs opacity-60">
@@ -374,6 +395,11 @@ export function AdminPage() {
                 onChange={(e) => setDraft({ ...draft, backgroundImage: e.target.value })}
               />
               <Input
+                placeholder="FREE icon URL (optional SVG)"
+                value={draft.freeIcon}
+                onChange={(e) => setDraft({ ...draft, freeIcon: e.target.value })}
+              />
+              <Input
                 placeholder="Free label"
                 value={draft.freeLabel}
                 onChange={(e) => setDraft({ ...draft, freeLabel: e.target.value })}
@@ -406,6 +432,28 @@ export function AdminPage() {
                     onClick={() => {
                       const g = games.find((x) => x.id === selected);
                       if (g) void saveGame(g, { backgroundImage: editBg });
+                    }}
+                  >
+                    <Save />
+                    Save
+                  </Button>
+                </div>
+                <Label htmlFor="free-icon" className="mt-3 block">
+                  FREE icon (monochrome SVG)
+                </Label>
+                <div className="mt-1 flex gap-2">
+                  <Input
+                    id="free-icon"
+                    value={editFreeIcon}
+                    onChange={(e) => setEditFreeIcon(e.target.value)}
+                    placeholder="/icons/police-badge.svg"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      const g = games.find((x) => x.id === selected);
+                      if (g) void saveGame(g, { freeIcon: editFreeIcon });
                     }}
                   >
                     <Save />

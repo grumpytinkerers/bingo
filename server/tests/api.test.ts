@@ -43,6 +43,7 @@ describe("password gate", () => {
     expect(res.body.game.slug).toBe("bodycam");
     expect(res.body.phrases.length).toBeGreaterThanOrEqual(49);
     expect(res.body.game.theme.backgroundImage).toBe("/backgrounds/bodycam-bg.jpg");
+    expect(res.body.game.theme.freeIcon).toBe("/icons/police-badge.svg");
     const raw = JSON.stringify(res.body);
     expect(raw).not.toMatch(/apple/i);
     expect(raw).not.toContain("Apple Keynote");
@@ -71,14 +72,20 @@ describe("seeded games", () => {
     expect(BODYCAM_PHRASES.length).toBeGreaterThanOrEqual(49);
     const row = getDb()
       .prepare(
-        `SELECT id, background_image, theme_accent FROM games WHERE slug = 'bodycam'`,
+        `SELECT id, background_image, free_icon, theme_accent FROM games WHERE slug = 'bodycam'`,
       )
-      .get() as { id: number; background_image: string; theme_accent: string };
+      .get() as {
+      id: number;
+      background_image: string;
+      free_icon: string;
+      theme_accent: string;
+    };
     const c = getDb()
       .prepare("SELECT COUNT(*) AS c FROM phrases WHERE game_id = ?")
       .get(row.id) as { c: number };
     expect(c.c).toBeGreaterThanOrEqual(49);
     expect(row.background_image).toBe("/backgrounds/bodycam-bg.jpg");
+    expect(row.free_icon).toBe("/icons/police-badge.svg");
     expect(row.theme_accent).toBe("#ef4444");
   });
 

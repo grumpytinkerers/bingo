@@ -5,6 +5,7 @@ import { dirname } from "node:path";
 import { APPLE_PHRASES, BODYCAM_PHRASES } from "./seed-phrases.js";
 
 export const BODYCAM_BACKGROUND = "/backgrounds/bodycam-bg.jpg";
+export const BODYCAM_FREE_ICON = "/icons/police-badge.svg";
 
 /** Police / bodycam theme tokens applied on seed and startup backfill. */
 export const BODYCAM_THEME = {
@@ -13,6 +14,7 @@ export const BODYCAM_THEME = {
   accent: "#ef4444",
   style: "tactical",
   backgroundImage: BODYCAM_BACKGROUND,
+  freeIcon: BODYCAM_FREE_ICON,
 } as const;
 
 export type GameRow = {
@@ -25,6 +27,7 @@ export type GameRow = {
   theme_accent: string;
   theme_style: string;
   background_image: string;
+  free_icon: string;
   free_label: string;
   active: number;
   created_at: string;
@@ -67,6 +70,7 @@ export function initDb(dbPath: string): DatabaseSync {
       theme_accent TEXT NOT NULL DEFAULT '#c9a227',
       theme_style TEXT NOT NULL DEFAULT 'tactical',
       background_image TEXT NOT NULL DEFAULT '',
+      free_icon TEXT NOT NULL DEFAULT '',
       free_label TEXT NOT NULL DEFAULT 'FREE',
       active INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -86,6 +90,7 @@ export function initDb(dbPath: string): DatabaseSync {
   migrateSchema();
   seedIfEmpty();
   backfillBodycamTheme();
+  backfillBodycamFreeIcon();
   return db;
 }
 
@@ -99,6 +104,9 @@ export function migrateSchema(): void {
   const cols = tableColumns("games");
   if (!cols.has("background_image")) {
     db.exec("ALTER TABLE games ADD COLUMN background_image TEXT NOT NULL DEFAULT ''");
+  }
+  if (!cols.has("free_icon")) {
+    db.exec("ALTER TABLE games ADD COLUMN free_icon TEXT NOT NULL DEFAULT ''");
   }
 }
 
@@ -137,13 +145,31 @@ export function backfillBodycamTheme(): void {
   );
 }
 
+/**
+ * When an existing bodycam row has an empty free_icon, set the police badge
+ * path without wiping or overwriting other columns.
+ */
+export function backfillBodycamFreeIcon(): void {
+  const row = db
+    .prepare(`SELECT id, free_icon FROM games WHERE slug = 'bodycam'`)
+    .get() as { id: number; free_icon: string | null } | undefined;
+  if (!row) return;
+
+  const current = (row.free_icon ?? "").trim();
+  if (current !== "") return;
+
+  db.prepare(
+    `UPDATE games SET free_icon = ?, updated_at = datetime('now') WHERE id = ?`,
+  ).run(BODYCAM_THEME.freeIcon, row.id);
+}
+
 function seedIfEmpty(): void {
   const count = db.prepare("SELECT COUNT(*) AS c FROM games").get() as { c: number };
   if (count.c > 0) return;
 
   const insertGame = db.prepare(`
-    INSERT INTO games (name, slug, password_hash, theme_bg, theme_fg, theme_accent, theme_style, background_image, free_label, active)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+    INSERT INTO games (name, slug, password_hash, theme_bg, theme_fg, theme_accent, theme_style, background_image, free_icon, free_label, active)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
   `);
   const insertPhrase = db.prepare(
     "INSERT INTO phrases (game_id, text, sort_order) VALUES (?, ?, ?)",
@@ -158,6 +184,7 @@ function seedIfEmpty(): void {
     BODYCAM_THEME.accent,
     BODYCAM_THEME.style,
     BODYCAM_THEME.backgroundImage,
+    BODYCAM_THEME.freeIcon,
     "FREE",
   );
   BODYCAM_PHRASES.forEach((text, i) => {
@@ -172,6 +199,7 @@ function seedIfEmpty(): void {
     "#1d1d1f",
     "#0071e3",
     "apple",
+    "",
     "",
     "FREE",
   );
@@ -207,6 +235,7 @@ export function publicGame(game: GameRow) {
       accent: game.theme_accent,
       style: game.theme_style,
       backgroundImage: game.background_image || "",
+      freeIcon: game.free_icon || "",
     },
     freeLabel: game.free_label,
   };

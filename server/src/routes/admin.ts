@@ -92,6 +92,7 @@ adminRouter.post("/games", (req, res) => {
   } = req.body ?? {};
   const backgroundImage =
     req.body?.backgroundImage ?? req.body?.background_image ?? "";
+  const freeIcon = req.body?.freeIcon ?? req.body?.free_icon ?? "";
 
   if (!name || !slug || !password) {
     res.status(400).json({ error: "name, slug, and password are required" });
@@ -110,8 +111,8 @@ adminRouter.post("/games", (req, res) => {
   try {
     const result = getDb()
       .prepare(
-        `INSERT INTO games (name, slug, password_hash, theme_bg, theme_fg, theme_accent, theme_style, background_image, free_label, active)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO games (name, slug, password_hash, theme_bg, theme_fg, theme_accent, theme_style, background_image, free_icon, free_label, active)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         String(name),
@@ -122,6 +123,7 @@ adminRouter.post("/games", (req, res) => {
         String(themeAccent),
         String(themeStyle),
         String(backgroundImage),
+        String(freeIcon),
         String(freeLabel),
         active ? 1 : 0,
       );
@@ -165,6 +167,12 @@ adminRouter.patch("/games/:id", (req, res) => {
       : body.background_image !== undefined
         ? String(body.background_image)
         : game.background_image;
+  const free_icon =
+    body.freeIcon !== undefined
+      ? String(body.freeIcon)
+      : body.free_icon !== undefined
+        ? String(body.free_icon)
+        : game.free_icon;
   const free_label = body.freeLabel !== undefined ? String(body.freeLabel) : game.free_label;
   const active = body.active !== undefined ? (body.active ? 1 : 0) : game.active;
   let password_hash = game.password_hash;
@@ -176,7 +184,7 @@ adminRouter.patch("/games/:id", (req, res) => {
     getDb()
       .prepare(
         `UPDATE games SET name=?, slug=?, password_hash=?, theme_bg=?, theme_fg=?, theme_accent=?,
-         theme_style=?, background_image=?, free_label=?, active=?, updated_at=datetime('now') WHERE id=?`,
+         theme_style=?, background_image=?, free_icon=?, free_label=?, active=?, updated_at=datetime('now') WHERE id=?`,
       )
       .run(
         name,
@@ -187,6 +195,7 @@ adminRouter.patch("/games/:id", (req, res) => {
         theme_accent,
         theme_style,
         background_image,
+        free_icon,
         free_label,
         active,
         id,
