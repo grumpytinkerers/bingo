@@ -56,3 +56,8 @@ button:active.daubed,
 button:active:not(:disabled) {
   transform: scale(0.98);
 }
+
+/* Mask game-code entry without type=password (avoids password-manager heuristics). */
+.game-code-input {
+  -webkit-text-security: disc;
+}
