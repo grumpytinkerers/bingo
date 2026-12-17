@@ -41,4 +41,26 @@ describe("viewport-fit game layout", () => {
     expect(css).toMatch(/\.bingo-cell\s*\{[\s\S]*container-type:\s*size/);
     expect(css).toMatch(/\.bingo-cell-text\s*\{[\s\S]*clamp\(/);
   });
+
+  it("centers FREE label over the icon in contrasting theme background color", () => {
+    const board = readFileSync(join(root, "components/BingoBoard.tsx"), "utf8");
+    const css = readFileSync(join(root, "index.css"), "utf8");
+    const gamePage = readFileSync(join(root, "pages/GamePage.tsx"), "utf8");
+
+    expect(board).toMatch(/bingo-free-mark/);
+    expect(board).toMatch(/bingo-free-label/);
+    expect(board).toMatch(/bingo-free-icon/);
+    expect(board).toMatch(/Sparkles className="bingo-free-lucide"/);
+    expect(gamePage).toMatch(/\["--bg" as string\]:\s*game\.theme\.bg/);
+
+    expect(css).toMatch(
+      /\.bingo-free-mark\s*\{[\s\S]*width:\s*min\(86%,\s*86cqmin\)/,
+    );
+    expect(css).toMatch(
+      /\.bingo-free-label\s*\{[\s\S]*position:\s*absolute[\s\S]*color:\s*var\(--bg\)/,
+    );
+    expect(css).toMatch(
+      /\.bingo-free-icon\s*\{[\s\S]*background-color:\s*currentColor/,
+    );
+  });
 });

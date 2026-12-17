@@ -53,10 +53,21 @@ body {
   hyphens: auto;
 }
 
-/* FREE square: monochrome SVG via mask inherits cell text colour (currentColor). */
+/* FREE square: large monochrome icon (mask / Lucide) + centered contrast label. */
+.bingo-free-mark {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: min(86%, 86cqmin);
+  height: min(86%, 86cqmin);
+}
+
+/* Icon fill matches cell text (currentColor / --fg). */
 .bingo-free-icon {
-  width: min(58%, 58cqmin);
-  height: min(58%, 58cqmin);
+  width: 100%;
+  height: 100%;
   flex-shrink: 0;
   background-color: currentColor;
   -webkit-mask-repeat: no-repeat;
@@ -68,23 +79,34 @@ body {
 }
 
 .bingo-free-lucide {
-  width: min(48%, 48cqmin);
-  height: min(48%, 48cqmin);
+  width: 100%;
+  height: 100%;
   flex-shrink: 0;
   color: currentColor;
 }
 
+/* Label sits inside the icon silhouette in the theme background (--bg),
+   which contrasts --fg for any theme (light-on-dark or dark-on-light). */
 .bingo-free-label {
-  max-width: 100%;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: none;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: clamp(0.3rem, min(5.5cqi, 4.5cqh), 0.62rem);
-  font-weight: 600;
-  letter-spacing: 0.06em;
+  padding-inline: 12%;
+  color: var(--bg);
+  font-size: clamp(0.42rem, min(13cqi, 11cqh), 0.95rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
   line-height: 1;
-  opacity: 0.72;
+  text-align: center;
+  text-overflow: ellipsis;
   text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .font-tactical {

@@ -206,20 +206,22 @@ export function BingoBoard({
                 aria-label={cell.free ? cell.phrase : undefined}
               >
                 {cell.free ? (
-                  <span className="bingo-free relative z-10 flex h-full w-full flex-col items-center justify-center gap-[0.15em]">
-                    {freeIcon ? (
-                      <span
-                        className="bingo-free-icon"
-                        style={{
-                          maskImage: `url(${freeIcon})`,
-                          WebkitMaskImage: `url(${freeIcon})`,
-                        }}
-                        aria-hidden
-                      />
-                    ) : (
-                      <Sparkles className="bingo-free-lucide" aria-hidden />
-                    )}
-                    <span className="bingo-free-label">{cell.phrase}</span>
+                  <span className="bingo-free relative z-10 flex h-full w-full items-center justify-center">
+                    <span className="bingo-free-mark">
+                      {freeIcon ? (
+                        <span
+                          className="bingo-free-icon"
+                          style={{
+                            maskImage: `url(${freeIcon})`,
+                            WebkitMaskImage: `url(${freeIcon})`,
+                          }}
+                          aria-hidden
+                        />
+                      ) : (
+                        <Sparkles className="bingo-free-lucide" aria-hidden />
+                      )}
+                      <span className="bingo-free-label">{cell.phrase}</span>
+                    </span>
                   </span>
                 ) : (
                   <span className="bingo-cell-text relative z-10 font-medium">
