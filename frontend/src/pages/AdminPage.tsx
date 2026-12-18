@@ -280,7 +280,7 @@ export function AdminPage() {
   }
 
   return (
-    <div className="min-h-dvh bg-[#0b0f14] text-[#e8eef5]">
+    <div className="min-h-dvh bg-[#000000] text-[#e8eef5]">
       <header className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
         <h1 className="text-xl font-bold">Admin</h1>
         <div className="flex gap-2">

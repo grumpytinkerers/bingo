@@ -40,16 +40,16 @@ export function GamePage({ data, onLeave }: Props) {
     ["--bg" as string]: game.theme.bg,
     ["--fg" as string]: game.theme.fg,
     ["--accent" as string]: game.theme.accent,
-    ["--accent-fg" as string]: isApple ? "#ffffff" : "#0b0f14",
+    ["--accent-fg" as string]: "#05070c",
     ["--panel" as string]: isApple
-      ? "#ffffff"
+      ? "color-mix(in srgb, #05070c 68%, transparent)"
       : "color-mix(in srgb, #0c121c 72%, transparent)",
     ["--muted" as string]: isApple
-      ? "#e8e8ed"
+      ? "color-mix(in srgb, #0f1420 78%, transparent)"
       : "color-mix(in srgb, #141c28 78%, transparent)",
-    ["--muted-fg" as string]: isApple ? "#6e6e73" : "#9aa7b8",
+    ["--muted-fg" as string]: isApple ? "#94a3b8" : "#9aa7b8",
     ["--border" as string]: isApple
-      ? "rgba(0,0,0,0.08)"
+      ? "rgba(148,163,184,0.22)"
       : isShine
         ? "rgba(203,213,225,0.24)"
         : isGlow
@@ -98,9 +98,8 @@ export function GamePage({ data, onLeave }: Props) {
         <div
           className="pointer-events-none fixed inset-0 z-[1]"
           style={{
-            background: isApple
-              ? "radial-gradient(ellipse at center, transparent 62%, rgba(245,245,247,0.4) 100%)"
-              : "radial-gradient(ellipse at center, transparent 56%, rgba(0,0,0,0.28) 100%)",
+            background:
+              "radial-gradient(ellipse at center, transparent 56%, rgba(0,0,0,0.42) 100%)",
           }}
           aria-hidden
         />
@@ -108,15 +107,13 @@ export function GamePage({ data, onLeave }: Props) {
         <div
           className="pointer-events-none fixed inset-0 z-[1]"
           style={{
-            background: isApple
-              ? `radial-gradient(ellipse at top, #ffffff 0%, ${game.theme.bg} 70%)`
-              : `radial-gradient(ellipse at top, #1a2330 0%, ${game.theme.bg} 60%)`,
+            background: `radial-gradient(ellipse at top, #0a1018 0%, ${game.theme.bg} 60%)`,
           }}
           aria-hidden
         />
       )}
 
-      {(isGlow || isShine) && showMesh && (
+      {(isGlow || isShine || isApple) && showMesh && (
         <div
           className="pointer-events-none fixed inset-x-0 top-0 z-[1] h-24 bg-gradient-to-b from-black/55 to-transparent"
           aria-hidden

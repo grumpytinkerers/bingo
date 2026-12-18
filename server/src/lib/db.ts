@@ -6,11 +6,19 @@ import {
   APPLE_MESH,
   BODYCAM_MESH,
   BODYCAM_MESH_MIGRATION_META,
+  DARK_THEMES_MIGRATION_META,
+  LEGACY_APPLE_MESH,
+  LEGACY_APPLE_THEME,
   LEGACY_BODYCAM_ACCENT,
+  LEGACY_NPI27_MESH,
+  LEGACY_NPI27_THEME,
+  LEGACY_WWDC27_MESH,
+  LEGACY_WWDC27_THEME,
   NPI27_MESH,
   WWDC27_MESH,
   meshColorsToJson,
   parseStoredMeshColors,
+  sameMeshColors,
 } from "./mesh-themes.js";
 import {
   APPLE_PHRASES,
@@ -35,8 +43,17 @@ export const BODYCAM_THEME = {
   freeIcon: BODYCAM_FREE_ICON,
 } as const;
 
+export const APPLE_THEME = {
+  bg: "#05070c",
+  fg: "#f5f5f7",
+  accent: "#0071e3",
+  style: "apple",
+  backgroundImage: "",
+  freeIcon: "",
+} as const;
+
 export const WWDC27_THEME = {
-  bg: "#0b0f17",
+  bg: "#05070c",
   fg: "#f8fafc",
   accent: "#f5b942",
   style: "glow",
@@ -45,7 +62,7 @@ export const WWDC27_THEME = {
 } as const;
 
 export const NPI27_THEME = {
-  bg: "#091529",
+  bg: "#050814",
   fg: "#f8fafc",
   accent: "#6596CE",
   style: "shine",
@@ -91,12 +108,12 @@ const SEED_GAMES: SeedGame[] = [
     name: "Apple Keynote Bingo",
     slug: "apple",
     password: "apple",
-    themeBg: "#f5f5f7",
-    themeFg: "#1d1d1f",
-    themeAccent: "#0071e3",
-    themeStyle: "apple",
-    backgroundImage: "",
-    freeIcon: "",
+    themeBg: APPLE_THEME.bg,
+    themeFg: APPLE_THEME.fg,
+    themeAccent: APPLE_THEME.accent,
+    themeStyle: APPLE_THEME.style,
+    backgroundImage: APPLE_THEME.backgroundImage,
+    freeIcon: APPLE_THEME.freeIcon,
     freeLabel: "FREE",
     phrases: APPLE_PHRASES,
     meshColors: APPLE_MESH.colors,
@@ -217,6 +234,7 @@ export function initDb(dbPath: string): DatabaseSync {
   ensureSeededGames();
   backfillBodycamTheme();
   backfillBodycamFreeIcon();
+  migrateDarkSeededThemes();
   backfillMeshThemes();
   return db;
 }
@@ -361,6 +379,105 @@ function ensureSeededGames(): void {
     db.exec("ROLLBACK");
     throw err;
   }
+}
+
+type ThemeMeshRow = {
+  id: number;
+  theme_bg: string;
+  theme_fg: string;
+  theme_accent: string;
+  theme_style: string;
+  mesh_colors: string | null;
+  mesh_speed: number;
+  mesh_style: string | null;
+};
+
+function meshMatchesLegacy(
+  row: ThemeMeshRow,
+  legacy: { colors: readonly string[]; style: string },
+): boolean {
+  const colors = parseStoredMeshColors(row.mesh_colors);
+  if (colors.length === 0) return true;
+  if (!sameMeshColors(colors, legacy.colors)) return false;
+  const style = (row.mesh_style ?? "").trim().toLowerCase();
+  if (style && style !== legacy.style) return false;
+  return true;
+}
+
+function themeMatchesLegacy(
+  row: ThemeMeshRow,
+  legacy: { bg: string; fg: string; accent: string; style: string },
+): boolean {
+  return (
+    row.theme_bg.toLowerCase() === legacy.bg.toLowerCase() &&
+    row.theme_fg.toLowerCase() === legacy.fg.toLowerCase() &&
+    row.theme_accent.toLowerCase() === legacy.accent.toLowerCase() &&
+    row.theme_style.trim().toLowerCase() === legacy.style.toLowerCase()
+  );
+}
+
+/**
+ * One-time migration: apple / wwdc27 / npi27 still on previous seeded defaults
+ * become dark. Admin-customized theme or mesh values are left alone.
+ */
+export function migrateDarkSeededThemes(): void {
+  if (getMeta(DARK_THEMES_MIGRATION_META) === "1") return;
+
+  const find = db.prepare(
+    `SELECT id, theme_bg, theme_fg, theme_accent, theme_style,
+            mesh_colors, mesh_speed, mesh_style
+     FROM games WHERE slug = ?`,
+  );
+  const update = db.prepare(
+    `UPDATE games SET
+       theme_bg = ?, theme_fg = ?, theme_accent = ?, theme_style = ?,
+       mesh_colors = ?, mesh_speed = ?, mesh_style = ?,
+       updated_at = datetime('now')
+     WHERE id = ?`,
+  );
+
+  const specs = [
+    {
+      slug: "apple",
+      legacyTheme: LEGACY_APPLE_THEME,
+      legacyMesh: LEGACY_APPLE_MESH,
+      theme: APPLE_THEME,
+      mesh: APPLE_MESH,
+    },
+    {
+      slug: "wwdc27",
+      legacyTheme: LEGACY_WWDC27_THEME,
+      legacyMesh: LEGACY_WWDC27_MESH,
+      theme: WWDC27_THEME,
+      mesh: WWDC27_MESH,
+    },
+    {
+      slug: "npi27",
+      legacyTheme: LEGACY_NPI27_THEME,
+      legacyMesh: LEGACY_NPI27_MESH,
+      theme: NPI27_THEME,
+      mesh: NPI27_MESH,
+    },
+  ] as const;
+
+  for (const spec of specs) {
+    const row = find.get(spec.slug) as ThemeMeshRow | undefined;
+    if (!row) continue;
+    if (!themeMatchesLegacy(row, spec.legacyTheme)) continue;
+    if (!meshMatchesLegacy(row, spec.legacyMesh)) continue;
+    update.run(
+      spec.theme.bg,
+      spec.theme.fg,
+      spec.theme.accent,
+      spec.theme.style,
+      meshColorsToJson(spec.mesh.colors),
+      spec.mesh.speed,
+      spec.mesh.style,
+      row.id,
+    );
+  }
+
+  setMeta(DARK_THEMES_MIGRATION_META, "1");
 }
 
 /**

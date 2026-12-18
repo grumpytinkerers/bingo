@@ -6,32 +6,76 @@ export const BODYCAM_MESH = {
   style: "pulse",
 } as const;
 
-/** Liquid Glass: obsidian, silver, frost, and a cool blue. Prism sheen is the glass style. */
+/** Liquid Glass: deep obsidian with subtle silver and cool sheen (darkCanvas via glass). */
 export const WWDC27_MESH = {
-  colors: ["#0b0f17", "#cbd5e1", "#e2e8f0", "#93c5fd"],
+  colors: ["#05070c", "#0b0f17", "#64748b", "#93c5fd"],
   speed: 0.55,
   style: "glass",
 } as const;
 
-/** NPI26 "Surprise and shine": Night Sky, baby blue, Glacier, Star White. */
+/** NPI27: deep Night Sky with luminous baby blue and a soft Star White glow. */
 export const NPI27_MESH = {
-  colors: ["#091529", "#6596CE", "#9bc0e8", "#e8f2fc"],
+  colors: ["#050814", "#091529", "#6596CE", "#a8c5e8"],
   speed: 0.75,
   style: "shine",
 } as const;
 
-/** Light monochrome with a cool silver-blue wash. */
+/** Dark space-black with titanium silver-blue darkCanvas glow. */
 export const APPLE_MESH = {
-  colors: ["#f5f5f7", "#e5e5ea", "#d2d2d7", "#b9cbe0"],
+  colors: ["#05070c", "#94a3b8", "#64748b", "#cbd5e1"],
   speed: 0.35,
-  style: "subtle",
+  style: "darkCanvas",
 } as const;
 
 /** One-time bodycam theme/image migration. Empty mesh colors still backfill every boot. */
 export const BODYCAM_MESH_MIGRATION_META = "bodycam_mesh_v1";
 
+/** One-time dark seeded-theme migration for apple / wwdc27 / npi27. */
+export const DARK_THEMES_MIGRATION_META = "dark_themes_v1";
+
 /** Pre-police accent. Only this value is rewritten, and only during the one-time migration. */
 export const LEGACY_BODYCAM_ACCENT = "#c9a227";
+
+/** Previous light Apple defaults — migrated once if still untouched. */
+export const LEGACY_APPLE_THEME = {
+  bg: "#f5f5f7",
+  fg: "#1d1d1f",
+  accent: "#0071e3",
+  style: "apple",
+} as const;
+
+export const LEGACY_APPLE_MESH = {
+  colors: ["#f5f5f7", "#e5e5ea", "#d2d2d7", "#b9cbe0"],
+  speed: 0.35,
+  style: "subtle",
+} as const;
+
+/** Previous brighter WWDC / NPI mesh defaults — migrated once if still untouched. */
+export const LEGACY_WWDC27_THEME = {
+  bg: "#0b0f17",
+  fg: "#f8fafc",
+  accent: "#f5b942",
+  style: "glow",
+} as const;
+
+export const LEGACY_WWDC27_MESH = {
+  colors: ["#0b0f17", "#cbd5e1", "#e2e8f0", "#93c5fd"],
+  speed: 0.55,
+  style: "glass",
+} as const;
+
+export const LEGACY_NPI27_THEME = {
+  bg: "#091529",
+  fg: "#f8fafc",
+  accent: "#6596CE",
+  style: "shine",
+} as const;
+
+export const LEGACY_NPI27_MESH = {
+  colors: ["#091529", "#6596CE", "#9bc0e8", "#e8f2fc"],
+  speed: 0.75,
+  style: "shine",
+} as const;
 
 const HEX = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
@@ -100,6 +144,14 @@ export function parseStoredMeshColors(raw: string | null | undefined): string[] 
   } catch {
     return [];
   }
+}
+
+export function sameMeshColors(
+  actual: readonly string[],
+  expected: readonly string[],
+): boolean {
+  if (actual.length !== expected.length) return false;
+  return actual.every((c, i) => c.toLowerCase() === expected[i]!.toLowerCase());
 }
 
 export function parseMeshSpeed(input: unknown): number | null {

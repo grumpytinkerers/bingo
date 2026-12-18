@@ -133,11 +133,11 @@ export function BingoBoard({
           ? "daub-apple"
           : "daub-tactical";
   const idleCell = isApple
-    ? "bg-[var(--panel)] border-black/10"
+    ? "border-[#94a3b8]/25 bg-[color-mix(in_srgb,#05070c_62%,transparent)] backdrop-blur-md"
     : isGlow
-      ? "border-white/15 bg-[color-mix(in_srgb,#0b0f17_58%,transparent)] backdrop-blur-md"
+      ? "border-white/15 bg-[color-mix(in_srgb,#05070c_58%,transparent)] backdrop-blur-md"
       : isShine
-        ? "border-[#cbd5e1]/30 bg-[color-mix(in_srgb,#091529_62%,transparent)] backdrop-blur-md"
+        ? "border-[#cbd5e1]/30 bg-[color-mix(in_srgb,#050814_62%,transparent)] backdrop-blur-md"
         : "border-[var(--border)] bg-[color-mix(in_srgb,#121a26_70%,transparent)] backdrop-blur-sm";
 
   return (
@@ -148,7 +148,7 @@ export function BingoBoard({
             className={cn(
               GAME_TOP_BAR_TITLE,
               isTactical ? "font-black uppercase tracking-[0.14em]" : "font-semibold tracking-tight",
-              (isGlow || isShine) && "drop-shadow-[0_1px_10px_rgba(0,0,0,0.75)]",
+              (isGlow || isShine || isApple) && "drop-shadow-[0_1px_10px_rgba(0,0,0,0.75)]",
             )}
           >
             {game.name}
@@ -188,11 +188,11 @@ export function BingoBoard({
           className={cn(
             GAME_BOARD_FRAME,
             isApple
-              ? "rounded-2xl bg-white/70 p-1.5 shadow-sm backdrop-blur-sm sm:p-2"
+              ? "rounded-2xl border border-[#94a3b8]/20 bg-[color-mix(in_srgb,#05070c_50%,transparent)] p-1 shadow-[0_8px_40px_rgba(5,7,12,0.5)] backdrop-blur-md sm:p-1.5"
               : isGlow
-                ? "rounded-2xl border border-white/15 bg-[color-mix(in_srgb,#0b0f17_46%,transparent)] p-1 shadow-[0_8px_40px_rgba(5,7,13,0.45)] backdrop-blur-md sm:p-1.5"
+                ? "rounded-2xl border border-white/15 bg-[color-mix(in_srgb,#05070c_46%,transparent)] p-1 shadow-[0_8px_40px_rgba(5,7,13,0.45)] backdrop-blur-md sm:p-1.5"
                 : isShine
-                  ? "rounded-2xl border border-[#cbd5e1]/25 bg-[color-mix(in_srgb,#091529_50%,transparent)] p-1 shadow-[0_8px_40px_rgba(9,21,41,0.5)] backdrop-blur-md sm:p-1.5"
+                  ? "rounded-2xl border border-[#cbd5e1]/25 bg-[color-mix(in_srgb,#050814_50%,transparent)] p-1 shadow-[0_8px_40px_rgba(5,8,20,0.55)] backdrop-blur-md sm:p-1.5"
                   : "rounded-lg border border-[var(--border)] bg-[color-mix(in_srgb,#0c121c_55%,transparent)] p-1 shadow-[0_8px_40px_rgba(0,0,0,0.35)] backdrop-blur-md sm:p-1.5",
           )}
         >

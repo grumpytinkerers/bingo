@@ -64,7 +64,7 @@ describe("liquid-glass entry and admin auth", () => {
     expect(mesh).not.toMatch(/-z-20/);
 
     expect(ENTRY_MESH_COLORS).toEqual(["#14b8a6", "#ec4899", "#8b5cf6", "#f97316"]);
-    expect(ENTRY_MESH_STYLE).toBe("glass");
+    expect(ENTRY_MESH_STYLE).toBe("darkCanvas");
     expect(ENTRY_MESH_SPEED).toBeGreaterThan(0);
 
     expect(css).toMatch(/\.liquid-glass-card\s*\{/);

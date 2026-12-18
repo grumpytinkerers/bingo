@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  APPLE_THEME,
   BODYCAM_BACKGROUND,
   BODYCAM_FREE_ICON,
   BODYCAM_THEME,
@@ -17,8 +18,16 @@ import {
   APPLE_MESH,
   BODYCAM_MESH,
   BODYCAM_MESH_MIGRATION_META,
+  DARK_THEMES_MIGRATION_META,
+  LEGACY_APPLE_MESH,
+  LEGACY_APPLE_THEME,
+  LEGACY_NPI27_MESH,
+  LEGACY_NPI27_THEME,
+  LEGACY_WWDC27_MESH,
+  LEGACY_WWDC27_THEME,
   NPI27_MESH,
   WWDC27_MESH,
+  meshColorsToJson,
 } from "../src/lib/mesh-themes.js";
 
 process.env.NODE_ENV = "test";
@@ -348,11 +357,21 @@ describe("per-game mesh seed on an existing database", () => {
     expect(bodycamPhrases.map((p) => p.text)).toEqual(["CUSTOM BODYCAM PHRASE"]);
 
     const appleRow = getDb()
-      .prepare(`SELECT mesh_colors, mesh_style, theme_accent FROM games WHERE slug = 'apple'`)
-      .get() as { mesh_colors: string; mesh_style: string; theme_accent: string };
+      .prepare(
+        `SELECT mesh_colors, mesh_style, theme_bg, theme_fg, theme_accent FROM games WHERE slug = 'apple'`,
+      )
+      .get() as {
+      mesh_colors: string;
+      mesh_style: string;
+      theme_bg: string;
+      theme_fg: string;
+      theme_accent: string;
+    };
     expect(JSON.parse(appleRow.mesh_colors)).toEqual([...APPLE_MESH.colors]);
     expect(appleRow.mesh_style).toBe(APPLE_MESH.style);
-    expect(appleRow.theme_accent).toBe("#0071e3");
+    expect(appleRow.theme_bg).toBe(APPLE_THEME.bg);
+    expect(appleRow.theme_fg).toBe(APPLE_THEME.fg);
+    expect(appleRow.theme_accent).toBe(APPLE_THEME.accent);
     const applePhrases = getDb()
       .prepare(
         `SELECT text FROM phrases WHERE game_id = (SELECT id FROM games WHERE slug = 'apple')`,
@@ -465,5 +484,201 @@ describe("per-game mesh seed on an existing database", () => {
       "#333333",
     ]);
     expect(bodycam.mesh_style).toBe("custom");
+  });
+});
+
+describe("dark seeded theme migration", () => {
+  it("converts old apple / wwdc27 / npi27 seeded defaults to dark themes once", () => {
+    initDb(dbPath);
+
+    getDb().prepare("DELETE FROM meta WHERE key = ?").run(DARK_THEMES_MIGRATION_META);
+    getDb()
+      .prepare(
+        `UPDATE games SET
+           theme_bg = ?, theme_fg = ?, theme_accent = ?, theme_style = ?,
+           mesh_colors = ?, mesh_speed = ?, mesh_style = ?
+         WHERE slug = 'apple'`,
+      )
+      .run(
+        LEGACY_APPLE_THEME.bg,
+        LEGACY_APPLE_THEME.fg,
+        LEGACY_APPLE_THEME.accent,
+        LEGACY_APPLE_THEME.style,
+        meshColorsToJson(LEGACY_APPLE_MESH.colors),
+        LEGACY_APPLE_MESH.speed,
+        LEGACY_APPLE_MESH.style,
+      );
+    getDb()
+      .prepare(
+        `UPDATE games SET
+           theme_bg = ?, theme_fg = ?, theme_accent = ?, theme_style = ?,
+           mesh_colors = ?, mesh_speed = ?, mesh_style = ?
+         WHERE slug = 'wwdc27'`,
+      )
+      .run(
+        LEGACY_WWDC27_THEME.bg,
+        LEGACY_WWDC27_THEME.fg,
+        LEGACY_WWDC27_THEME.accent,
+        LEGACY_WWDC27_THEME.style,
+        meshColorsToJson(LEGACY_WWDC27_MESH.colors),
+        LEGACY_WWDC27_MESH.speed,
+        LEGACY_WWDC27_MESH.style,
+      );
+    getDb()
+      .prepare(
+        `UPDATE games SET
+           theme_bg = ?, theme_fg = ?, theme_accent = ?, theme_style = ?,
+           mesh_colors = ?, mesh_speed = ?, mesh_style = ?
+         WHERE slug = 'npi27'`,
+      )
+      .run(
+        LEGACY_NPI27_THEME.bg,
+        LEGACY_NPI27_THEME.fg,
+        LEGACY_NPI27_THEME.accent,
+        LEGACY_NPI27_THEME.style,
+        meshColorsToJson(LEGACY_NPI27_MESH.colors),
+        LEGACY_NPI27_MESH.speed,
+        LEGACY_NPI27_MESH.style,
+      );
+
+    closeDb();
+    initDb(dbPath);
+
+    const apple = getDb()
+      .prepare(
+        `SELECT theme_bg, theme_fg, theme_accent, theme_style, mesh_colors, mesh_style
+         FROM games WHERE slug = 'apple'`,
+      )
+      .get() as {
+      theme_bg: string;
+      theme_fg: string;
+      theme_accent: string;
+      theme_style: string;
+      mesh_colors: string;
+      mesh_style: string;
+    };
+    expect(apple.theme_bg).toBe(APPLE_THEME.bg);
+    expect(apple.theme_fg).toBe(APPLE_THEME.fg);
+    expect(apple.theme_accent).toBe(APPLE_THEME.accent);
+    expect(apple.theme_style).toBe(APPLE_THEME.style);
+    expect(JSON.parse(apple.mesh_colors)).toEqual([...APPLE_MESH.colors]);
+    expect(apple.mesh_style).toBe(APPLE_MESH.style);
+
+    const wwdc = getDb()
+      .prepare(
+        `SELECT theme_bg, mesh_colors, mesh_style FROM games WHERE slug = 'wwdc27'`,
+      )
+      .get() as { theme_bg: string; mesh_colors: string; mesh_style: string };
+    expect(wwdc.theme_bg).toBe(WWDC27_THEME.bg);
+    expect(JSON.parse(wwdc.mesh_colors)).toEqual([...WWDC27_MESH.colors]);
+    expect(wwdc.mesh_style).toBe(WWDC27_MESH.style);
+
+    const npi = getDb()
+      .prepare(
+        `SELECT theme_bg, mesh_colors, mesh_style FROM games WHERE slug = 'npi27'`,
+      )
+      .get() as { theme_bg: string; mesh_colors: string; mesh_style: string };
+    expect(npi.theme_bg).toBe(NPI27_THEME.bg);
+    expect(JSON.parse(npi.mesh_colors)).toEqual([...NPI27_MESH.colors]);
+    expect(npi.mesh_style).toBe(NPI27_MESH.style);
+
+    expect(getDb().prepare("SELECT value FROM meta WHERE key = ?").get(DARK_THEMES_MIGRATION_META)).toEqual(
+      { value: "1" },
+    );
+  });
+
+  it("preserves admin-customized games and does not remigrate after the flag is set", () => {
+    initDb(dbPath);
+
+    getDb()
+      .prepare(
+        `UPDATE games SET
+           name = ?, theme_bg = ?, theme_fg = ?, theme_accent = ?,
+           mesh_colors = ?, mesh_style = ?
+         WHERE slug = 'apple'`,
+      )
+      .run(
+        "Custom Apple Night",
+        "#112233",
+        "#eeeeee",
+        "#ff00aa",
+        JSON.stringify(["#111111", "#222222", "#333333", "#444444"]),
+        "custom",
+      );
+    getDb()
+      .prepare(
+        `UPDATE games SET
+           theme_bg = ?, theme_fg = ?, theme_accent = ?, theme_style = ?,
+           mesh_colors = ?, mesh_speed = ?, mesh_style = ?
+         WHERE slug = 'wwdc27'`,
+      )
+      .run(
+        LEGACY_WWDC27_THEME.bg,
+        LEGACY_WWDC27_THEME.fg,
+        LEGACY_WWDC27_THEME.accent,
+        LEGACY_WWDC27_THEME.style,
+        meshColorsToJson(LEGACY_WWDC27_MESH.colors),
+        LEGACY_WWDC27_MESH.speed,
+        LEGACY_WWDC27_MESH.style,
+      );
+    // Migration already ran on first initDb; clear flag and keep apple customized.
+    getDb().prepare("DELETE FROM meta WHERE key = ?").run(DARK_THEMES_MIGRATION_META);
+
+    closeDb();
+    initDb(dbPath);
+
+    const apple = getDb()
+      .prepare(
+        `SELECT name, theme_bg, theme_accent, mesh_colors, mesh_style FROM games WHERE slug = 'apple'`,
+      )
+      .get() as {
+      name: string;
+      theme_bg: string;
+      theme_accent: string;
+      mesh_colors: string;
+      mesh_style: string;
+    };
+    expect(apple.name).toBe("Custom Apple Night");
+    expect(apple.theme_bg).toBe("#112233");
+    expect(apple.theme_accent).toBe("#ff00aa");
+    expect(JSON.parse(apple.mesh_colors)).toEqual([
+      "#111111",
+      "#222222",
+      "#333333",
+      "#444444",
+    ]);
+    expect(apple.mesh_style).toBe("custom");
+
+    const wwdc = getDb()
+      .prepare(`SELECT theme_bg, mesh_colors FROM games WHERE slug = 'wwdc27'`)
+      .get() as { theme_bg: string; mesh_colors: string };
+    expect(wwdc.theme_bg).toBe(WWDC27_THEME.bg);
+    expect(JSON.parse(wwdc.mesh_colors)).toEqual([...WWDC27_MESH.colors]);
+
+    // Re-apply legacy apple defaults after migration flag is set — must stay put.
+    getDb()
+      .prepare(
+        `UPDATE games SET
+           theme_bg = ?, theme_fg = ?, theme_accent = ?, theme_style = ?,
+           mesh_colors = ?, mesh_speed = ?, mesh_style = ?
+         WHERE slug = 'apple'`,
+      )
+      .run(
+        LEGACY_APPLE_THEME.bg,
+        LEGACY_APPLE_THEME.fg,
+        LEGACY_APPLE_THEME.accent,
+        LEGACY_APPLE_THEME.style,
+        meshColorsToJson(LEGACY_APPLE_MESH.colors),
+        LEGACY_APPLE_MESH.speed,
+        LEGACY_APPLE_MESH.style,
+      );
+    closeDb();
+    initDb(dbPath);
+
+    const stuck = getDb()
+      .prepare(`SELECT theme_bg, mesh_style FROM games WHERE slug = 'apple'`)
+      .get() as { theme_bg: string; mesh_style: string };
+    expect(stuck.theme_bg).toBe(LEGACY_APPLE_THEME.bg);
+    expect(stuck.mesh_style).toBe(LEGACY_APPLE_MESH.style);
   });
 });

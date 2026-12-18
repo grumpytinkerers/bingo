@@ -102,6 +102,7 @@ function mountGl(canvas: HTMLCanvasElement): GlHandle | null {
     "u_glass",
     "u_shine",
     "u_grain",
+    "u_darkCanvas",
   ];
   const uniforms: Record<string, WebGLUniformLocation | null> = {};
   for (const name of names) uniforms[name] = gl.getUniformLocation(program, name);
@@ -140,6 +141,7 @@ function drawGl(
   gl.uniform1f(uniforms.u_glass, motion.glass);
   gl.uniform1f(uniforms.u_shine, motion.shine);
   gl.uniform1f(uniforms.u_grain, motion.grain);
+  gl.uniform1f(uniforms.u_darkCanvas, motion.darkCanvas);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 
@@ -158,19 +160,23 @@ function draw2d(
   base: Rgb[],
   motion: ReturnType<typeof meshMotion>,
 ) {
-  ctx.fillStyle = rgbCss(base[0]!);
+  const dark = motion.darkCanvas > 0.5;
+  ctx.fillStyle = dark ? "#030408" : rgbCss(base[0]!);
   ctx.fillRect(0, 0, width, height);
   for (let y = 0; y < 3; y++) {
     for (let x = 0; x < 3; x++) {
       const phase = x * 1.7 + y * 2.3;
-      const px =
-        (x / 2 + Math.sin(time * 0.23 * motion.drift + phase) * 0.12) * width;
-      const py =
-        (y / 2 + Math.cos(time * 0.19 * motion.drift + phase * 1.3) * 0.12) * height;
+      const px = dark
+        ? (0.18 + x * 0.32 + Math.sin(time * 0.21 * motion.drift + phase) * 0.16) * width
+        : (x / 2 + Math.sin(time * 0.23 * motion.drift + phase) * 0.12) * width;
+      const py = dark
+        ? (0.22 + y * 0.28 + Math.cos(time * 0.17 * motion.drift + phase * 1.25) * 0.14) *
+          height
+        : (y / 2 + Math.cos(time * 0.19 * motion.drift + phase * 1.3) * 0.12) * height;
       const tint = base[(x + y * 2) % 4]!;
-      const radius = Math.max(width, height) * 0.55;
+      const radius = Math.max(width, height) * (dark ? 0.32 : 0.55);
       const g = ctx.createRadialGradient(px, py, 0, px, py, radius);
-      g.addColorStop(0, rgbCss(tint, 0.9));
+      g.addColorStop(0, rgbCss(tint, dark ? 0.55 : 0.9));
       g.addColorStop(1, rgbCss(tint, 0));
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, width, height);
@@ -276,12 +282,14 @@ export function MeshGradientBackground({ colors, speed = 1, meshStyle = "mesh" }
     };
   }, [colorKey, safeSpeed, meshStyle]);
 
-  const fallback = hexToRgb(colors[0] || "");
+  const motion = meshMotion(meshStyle);
+  const fallbackHex = motion.darkCanvas > 0.5 ? "#030408" : colors[0] || "";
+  const fallback = hexToRgb(fallbackHex);
   return (
     <canvas
       ref={canvasRef}
       className="pointer-events-none fixed inset-0 z-0 h-full w-full"
-      style={fallback ? { backgroundColor: colors[0] } : undefined}
+      style={fallback ? { backgroundColor: fallbackHex } : undefined}
       aria-hidden
     />
   );
