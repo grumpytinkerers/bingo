@@ -19,6 +19,9 @@ type GameAdmin = {
     style: string;
     backgroundImage?: string;
     freeIcon?: string;
+    meshColors?: string[];
+    meshSpeed?: number;
+    meshStyle?: string;
   };
   freeLabel: string;
   active: boolean;
@@ -49,9 +52,13 @@ export function AdminPage() {
     backgroundImage: "",
     freeIcon: "",
     freeLabel: "FREE",
+    meshColors: "",
+    meshSpeed: "1",
+    meshStyle: "",
   });
   const [editBg, setEditBg] = useState("");
   const [editFreeIcon, setEditFreeIcon] = useState("");
+  const [editMesh, setEditMesh] = useState({ colors: "", speed: "1", style: "" });
 
   const refreshStatus = useCallback(async () => {
     const res = await fetch("/api/admin/status", { credentials: "include" });
@@ -73,10 +80,19 @@ export function AdminPage() {
     if (status?.authenticated) void loadGames();
   }, [status?.authenticated, loadGames]);
 
+  function meshFields(game?: GameAdmin) {
+    return {
+      colors: (game?.theme.meshColors || []).join(", "),
+      speed: String(game?.theme.meshSpeed ?? 1),
+      style: game?.theme.meshStyle || "",
+    };
+  }
+
   async function loadPhrases(
     id: number,
     backgroundImage?: string,
     freeIcon?: string,
+    mesh?: { colors: string; speed: string; style: string },
   ) {
     setSelected(id);
     const game = games.find((g) => g.id === id);
@@ -88,6 +104,7 @@ export function AdminPage() {
     setEditFreeIcon(
       freeIcon !== undefined ? freeIcon : game?.theme.freeIcon || "",
     );
+    setEditMesh(mesh ?? meshFields(game));
     const res = await fetch(`/api/admin/games/${id}/phrases`, { credentials: "include" });
     const data = await res.json();
     setPhrases(data.phrases || []);
@@ -132,6 +149,11 @@ export function AdminPage() {
       data.game.id,
       data.game.theme?.backgroundImage || "",
       data.game.theme?.freeIcon || "",
+      {
+        colors: (data.game.theme?.meshColors || []).join(", "),
+        speed: String(data.game.theme?.meshSpeed ?? 1),
+        style: data.game.theme?.meshStyle || "",
+      },
     );
   }
 
@@ -300,6 +322,7 @@ export function AdminPage() {
                       g.id,
                       g.theme.backgroundImage || "",
                       g.theme.freeIcon || "",
+                      meshFields(g),
                     )
                   }
                 >
@@ -409,6 +432,23 @@ export function AdminPage() {
                 onChange={(e) => setDraft({ ...draft, freeIcon: e.target.value })}
               />
               <Input
+                placeholder="Mesh colors, comma-separated hex"
+                value={draft.meshColors}
+                onChange={(e) => setDraft({ ...draft, meshColors: e.target.value })}
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <Input
+                  placeholder="Mesh speed"
+                  value={draft.meshSpeed}
+                  onChange={(e) => setDraft({ ...draft, meshSpeed: e.target.value })}
+                />
+                <Input
+                  placeholder="Mesh style"
+                  value={draft.meshStyle}
+                  onChange={(e) => setDraft({ ...draft, meshStyle: e.target.value })}
+                />
+              </div>
+              <Input
                 placeholder="Free label"
                 value={draft.freeLabel}
                 onChange={(e) => setDraft({ ...draft, freeLabel: e.target.value })}
@@ -447,6 +487,58 @@ export function AdminPage() {
                     Save
                   </Button>
                 </div>
+                <Label htmlFor="mesh-colors" className="mt-3 block">
+                  Mesh colors
+                </Label>
+                <Input
+                  id="mesh-colors"
+                  className="mt-1"
+                  value={editMesh.colors}
+                  onChange={(e) => setEditMesh({ ...editMesh, colors: e.target.value })}
+                  placeholder="#040712, #1d4ed8, #dc2626, #0b132b"
+                />
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <div>
+                    <Label htmlFor="mesh-speed">Mesh speed</Label>
+                    <Input
+                      id="mesh-speed"
+                      className="mt-1"
+                      value={editMesh.speed}
+                      onChange={(e) => setEditMesh({ ...editMesh, speed: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="mesh-style">Mesh style</Label>
+                    <Input
+                      id="mesh-style"
+                      className="mt-1"
+                      value={editMesh.style}
+                      onChange={(e) => setEditMesh({ ...editMesh, style: e.target.value })}
+                      placeholder="pulse, glass, shine, subtle"
+                    />
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="mt-2"
+                  onClick={() => {
+                    const g = games.find((x) => x.id === selected);
+                    if (!g) return;
+                    const meshColors = editMesh.colors
+                      .split(/[\s,]+/)
+                      .map((c) => c.trim())
+                      .filter(Boolean);
+                    void saveGame(g, {
+                      meshColors,
+                      meshSpeed: Number(editMesh.speed),
+                      meshStyle: editMesh.style,
+                    });
+                  }}
+                >
+                  <Save />
+                  Save mesh
+                </Button>
                 <Label htmlFor="free-icon" className="mt-3 block">
                   FREE icon (monochrome SVG)
                 </Label>

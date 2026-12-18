@@ -1,0 +1,102 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import {
+  FRAGMENT_SHADER,
+  GLASS_PRISM,
+  REDUCED_MOTION_QUERY,
+  hexToRgb,
+  meshMotion,
+  meshShouldAnimate,
+  splitMeshPalette,
+} from "@/lib/mesh-gradient";
+import { GAME_TAGLINES, themeMode } from "@/lib/theme-mode";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+describe("mesh gradient palette", () => {
+  it("parses hex and pads a palette to four stops", () => {
+    expect(hexToRgb("#6596CE")).toEqual([101 / 255, 150 / 255, 206 / 255]);
+    expect(hexToRgb("#abc")).toEqual(hexToRgb("#aabbcc"));
+    expect(hexToRgb("red")).toBeNull();
+
+    const { base, prism } = splitMeshPalette(["#040712", "#1d4ed8"]);
+    expect(base).toHaveLength(4);
+    expect(base[2]).toEqual(base[1]);
+    expect(prism).toEqual(GLASS_PRISM.map((c) => hexToRgb(c)));
+  });
+
+  it("keeps glass prism accents and style motion distinct", () => {
+    expect(GLASS_PRISM).toEqual(["#a5f3fc", "#c4b5fd", "#f9a8d4"]);
+    expect(meshMotion("pulse").pulse).toBe(1);
+    expect(meshMotion("glass").glass).toBe(1);
+    expect(meshMotion("shine").shine).toBe(1);
+    expect(meshMotion("subtle").warp).toBeLessThan(meshMotion("mesh").warp);
+    expect(meshMotion("nope").pulse).toBe(0);
+  });
+
+  it("holds a single frame when motion is reduced or speed is zero", () => {
+    expect(meshShouldAnimate(true, 1)).toBe(false);
+    expect(meshShouldAnimate(false, 0)).toBe(false);
+    expect(meshShouldAnimate(false, 0.55)).toBe(true);
+  });
+
+  it("ships a warped, dithered fragment shader", () => {
+    expect(FRAGMENT_SHADER).toMatch(/precision mediump float/);
+    expect(FRAGMENT_SHADER).toMatch(/fbm/);
+    expect(FRAGMENT_SHADER).toMatch(/vnoise/);
+    expect(FRAGMENT_SHADER).toMatch(/ign/);
+    expect(FRAGMENT_SHADER).toMatch(/u_pulse/);
+    expect(FRAGMENT_SHADER).toMatch(/u_glass/);
+    expect(FRAGMENT_SHADER).toMatch(/u_shine/);
+    const open = FRAGMENT_SHADER.match(/\{/g)?.length ?? 0;
+    const close = FRAGMENT_SHADER.match(/\}/g)?.length ?? 0;
+    expect(open).toBe(close);
+  });
+});
+
+describe("keynote themes render through the mesh background", () => {
+  it("maps seeded styles and taglines", () => {
+    expect(themeMode("apple")).toBe("apple");
+    expect(themeMode("glow")).toBe("glow");
+    expect(themeMode("shine")).toBe("shine");
+    expect(themeMode("tactical")).toBe("tactical");
+    expect(themeMode("custom")).toBe("tactical");
+    expect(GAME_TAGLINES.wwdc27).toBe("All Systems Glow");
+    expect(GAME_TAGLINES.npi27).toBe("Surprise and Shine");
+  });
+
+  it("draws the mesh on the game page and keeps a still image as an override", () => {
+    const page = readFileSync(join(root, "pages/GamePage.tsx"), "utf8");
+    const board = readFileSync(join(root, "components/BingoBoard.tsx"), "utf8");
+    const css = readFileSync(join(root, "index.css"), "utf8");
+    const component = readFileSync(join(root, "components/MeshGradientBackground.tsx"), "utf8");
+
+    expect(page).toMatch(/MeshGradientBackground/);
+    expect(page).toMatch(/!bgImage && meshColors\.length >= 2/);
+    expect(page).toMatch(/backgroundImage/);
+    expect(board).toMatch(/daub-glow/);
+    expect(board).toMatch(/daub-shine/);
+    expect(board).toMatch(/daub-tactical/);
+    expect(board).toMatch(/daub-apple/);
+    expect(css).toMatch(/\.bingo-cell\.daub-glow\s*\{/);
+    expect(css).toMatch(/\.bingo-cell\.daub-shine\s*\{/);
+    expect(css).toMatch(/#6596ce/i);
+    expect(component).toMatch(/getContext\("webgl"/);
+    expect(component).toMatch(/getContext\("2d"\)/);
+    expect(REDUCED_MOTION_QUERY).toBe("(prefers-reduced-motion: reduce)");
+    expect(component).toMatch(/matchMedia\(REDUCED_MOTION_QUERY\)/);
+    expect(component).toMatch(/requestAnimationFrame/);
+  });
+
+  it("free icons are solid monochrome silhouettes", () => {
+    for (const file of ["wwdc-glow.svg", "npi-shine.svg"]) {
+      const svg = readFileSync(join(root, "../public/icons", file), "utf8");
+      expect(svg).toMatch(/<svg/);
+      expect(svg).toMatch(/<circle[^>]*r="24"/);
+      expect(svg).toMatch(/fill="#000"/);
+      expect(svg).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
+    }
+  });
+});

@@ -8,7 +8,8 @@ Themed 5x5 bingo boards behind a password gate. Solo cards by default; optional 
 - Solo mode: unique shuffled card per browser in `localStorage`, local daubing, win detection
 - Synced rooms: short room codes, host calls, live state over SSE, room win announcements
 - Admin CRUD for games and phrase lists (24-phrase minimum, bulk paste)
-- Seeded starter games: `bodycam` and `apple` (editable in `/admin`)
+- Seeded starter games: `bodycam`, `apple`, `wwdc27`, and `npi27` (editable in `/admin`)
+- Each game can carry an animated mesh-gradient palette (`meshColors`, `meshSpeed`, `meshStyle`); a background image still overrides it when set
 
 ## Quick start (Docker)
 

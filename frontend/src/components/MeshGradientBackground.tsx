@@ -1,0 +1,270 @@
+import { useEffect, useRef } from "react";
+import {
+  FRAGMENT_SHADER,
+  REDUCED_MOTION_QUERY,
+  VERTEX_SHADER,
+  hexToRgb,
+  meshMotion,
+  meshShouldAnimate,
+  splitMeshPalette,
+  type Rgb,
+} from "@/lib/mesh-gradient";
+
+type Props = {
+  colors: string[];
+  speed?: number;
+  meshStyle?: string;
+};
+
+type GlHandle = {
+  gl: WebGLRenderingContext;
+  program: WebGLProgram;
+  buffer: WebGLBuffer;
+  uniforms: Record<string, WebGLUniformLocation | null>;
+};
+
+function compileShader(
+  gl: WebGLRenderingContext,
+  type: number,
+  source: string,
+): WebGLShader | null {
+  const shader = gl.createShader(type);
+  if (!shader) return null;
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    gl.deleteShader(shader);
+    return null;
+  }
+  return shader;
+}
+
+function releaseGl(gl: WebGLRenderingContext) {
+  gl.getExtension("WEBGL_lose_context")?.loseContext();
+}
+
+function mountGl(canvas: HTMLCanvasElement): GlHandle | null {
+  const gl = canvas.getContext("webgl", {
+    alpha: false,
+    antialias: false,
+    depth: false,
+    stencil: false,
+    powerPreference: "low-power",
+  });
+  if (!gl) return null;
+  const vs = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
+  const fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
+  if (!vs || !fs) {
+    releaseGl(gl);
+    return null;
+  }
+  const program = gl.createProgram();
+  if (!program) {
+    releaseGl(gl);
+    return null;
+  }
+  gl.attachShader(program, vs);
+  gl.attachShader(program, fs);
+  gl.linkProgram(program);
+  gl.deleteShader(vs);
+  gl.deleteShader(fs);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    gl.deleteProgram(program);
+    releaseGl(gl);
+    return null;
+  }
+  const buffer = gl.createBuffer();
+  if (!buffer) {
+    gl.deleteProgram(program);
+    releaseGl(gl);
+    return null;
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const names = [
+    "u_res",
+    "u_time",
+    "u_c0",
+    "u_c1",
+    "u_c2",
+    "u_c3",
+    "u_p0",
+    "u_p1",
+    "u_p2",
+    "u_warp",
+    "u_drift",
+    "u_pulse",
+    "u_glass",
+    "u_shine",
+    "u_grain",
+  ];
+  const uniforms: Record<string, WebGLUniformLocation | null> = {};
+  for (const name of names) uniforms[name] = gl.getUniformLocation(program, name);
+  return { gl, program, buffer, uniforms };
+}
+
+function drawGl(
+  handle: GlHandle,
+  width: number,
+  height: number,
+  time: number,
+  base: Rgb[],
+  prism: Rgb[],
+  motion: ReturnType<typeof meshMotion>,
+) {
+  const { gl, program, buffer, uniforms } = handle;
+  gl.viewport(0, 0, width, height);
+  gl.useProgram(program);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  const loc = gl.getAttribLocation(program, "a_pos");
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  gl.uniform2f(uniforms.u_res, width, height);
+  gl.uniform1f(uniforms.u_time, time);
+  const set3 = (name: string, rgb: Rgb) => gl.uniform3f(uniforms[name]!, rgb[0], rgb[1], rgb[2]);
+  set3("u_c0", base[0]!);
+  set3("u_c1", base[1]!);
+  set3("u_c2", base[2]!);
+  set3("u_c3", base[3]!);
+  set3("u_p0", prism[0]!);
+  set3("u_p1", prism[1]!);
+  set3("u_p2", prism[2]!);
+  gl.uniform1f(uniforms.u_warp, motion.warp);
+  gl.uniform1f(uniforms.u_drift, motion.drift);
+  gl.uniform1f(uniforms.u_pulse, motion.pulse);
+  gl.uniform1f(uniforms.u_glass, motion.glass);
+  gl.uniform1f(uniforms.u_shine, motion.shine);
+  gl.uniform1f(uniforms.u_grain, motion.grain);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+function rgbCss(rgb: Rgb, alpha = 1): string {
+  const r = Math.round(rgb[0] * 255);
+  const g = Math.round(rgb[1] * 255);
+  const b = Math.round(rgb[2] * 255);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function draw2d(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  time: number,
+  base: Rgb[],
+  motion: ReturnType<typeof meshMotion>,
+) {
+  ctx.fillStyle = rgbCss(base[0]!);
+  ctx.fillRect(0, 0, width, height);
+  for (let y = 0; y < 3; y++) {
+    for (let x = 0; x < 3; x++) {
+      const phase = x * 1.7 + y * 2.3;
+      const px =
+        (x / 2 + Math.sin(time * 0.23 * motion.drift + phase) * 0.12) * width;
+      const py =
+        (y / 2 + Math.cos(time * 0.19 * motion.drift + phase * 1.3) * 0.12) * height;
+      const tint = base[(x + y * 2) % 4]!;
+      const radius = Math.max(width, height) * 0.55;
+      const g = ctx.createRadialGradient(px, py, 0, px, py, radius);
+      g.addColorStop(0, rgbCss(tint, 0.9));
+      g.addColorStop(1, rgbCss(tint, 0));
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, width, height);
+    }
+  }
+}
+
+function bufferSize(cssW: number, cssH: number): { width: number; height: number } {
+  const scale = Math.min(window.devicePixelRatio || 1, 1.25);
+  let width = Math.max(2, Math.floor(cssW * scale));
+  let height = Math.max(2, Math.floor(cssH * scale));
+  const maxEdge = 1600;
+  const edge = Math.max(width, height);
+  if (edge > maxEdge) {
+    const f = maxEdge / edge;
+    width = Math.max(2, Math.floor(width * f));
+    height = Math.max(2, Math.floor(height * f));
+  }
+  return { width, height };
+}
+
+export function MeshGradientBackground({ colors, speed = 1, meshStyle = "mesh" }: Props) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const colorKey = colors.join("|");
+  const safeSpeed = Number.isFinite(speed) ? speed : 1;
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const palette = splitMeshPalette(colorKey.split("|").filter(Boolean));
+    if (palette.base.length < 4) return;
+
+    const media = window.matchMedia(REDUCED_MOTION_QUERY);
+    const motion = meshMotion(meshStyle);
+    let glHandle = mountGl(canvas);
+    let ctx2d: CanvasRenderingContext2D | null = null;
+    if (!glHandle) ctx2d = canvas.getContext("2d");
+    let raf = 0;
+    let running = true;
+    const started = performance.now();
+
+    const paint = (now: number) => {
+      const cssW = canvas.clientWidth || window.innerWidth;
+      const cssH = canvas.clientHeight || window.innerHeight;
+      const { width, height } = bufferSize(cssW, cssH);
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+      const animate = meshShouldAnimate(media.matches, safeSpeed);
+      const t = animate ? ((now - started) / 1000) * safeSpeed : 0;
+      if (glHandle) drawGl(glHandle, width, height, t, palette.base, palette.prism, motion);
+      else if (ctx2d) draw2d(ctx2d, width, height, t, palette.base, motion);
+    };
+
+    const loop = (now: number) => {
+      if (!running) return;
+      if (document.visibilityState === "hidden") {
+        raf = window.requestAnimationFrame(loop);
+        return;
+      }
+      paint(now);
+      if (meshShouldAnimate(media.matches, safeSpeed)) {
+        raf = window.requestAnimationFrame(loop);
+      }
+    };
+
+    const onMotion = () => {
+      window.cancelAnimationFrame(raf);
+      if (meshShouldAnimate(media.matches, safeSpeed)) raf = window.requestAnimationFrame(loop);
+      else paint(performance.now());
+    };
+
+    paint(started);
+    if (meshShouldAnimate(media.matches, safeSpeed)) raf = window.requestAnimationFrame(loop);
+    media.addEventListener("change", onMotion);
+    const resize = new ResizeObserver(() => paint(performance.now()));
+    resize.observe(canvas);
+
+    return () => {
+      running = false;
+      window.cancelAnimationFrame(raf);
+      media.removeEventListener("change", onMotion);
+      resize.disconnect();
+      if (glHandle) {
+        glHandle.gl.deleteBuffer(glHandle.buffer);
+        glHandle.gl.deleteProgram(glHandle.program);
+        glHandle = null;
+      }
+    };
+  }, [colorKey, safeSpeed, meshStyle]);
+
+  const fallback = hexToRgb(colors[0] || "");
+  return (
+    <canvas
+      ref={canvasRef}
+      className="pointer-events-none fixed inset-0 -z-20 h-full w-full"
+      style={fallback ? { backgroundColor: colors[0] } : undefined}
+      aria-hidden
+    />
+  );
+}

@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { DoorOpen, Users } from "lucide-react";
 import { BingoBoard } from "@/components/BingoBoard";
+import { MeshGradientBackground } from "@/components/MeshGradientBackground";
 import { RoomPanel } from "@/components/RoomPanel";
 import { Button } from "@/components/ui/button";
+import { themeMode } from "@/lib/theme-mode";
 import type { EnterResponse } from "@/types";
 import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
@@ -20,9 +22,14 @@ export function GamePage({ data, onLeave }: Props) {
   const [roomWin, setRoomWin] = useState<string | null>(null);
   const [roomsOpen, setRoomsOpen] = useState(false);
 
-  const isApple = game.theme.style === "apple";
-  const isTactical = !isApple;
+  const mode = themeMode(game.theme.style);
+  const isApple = mode === "apple";
+  const isGlow = mode === "glow";
+  const isShine = mode === "shine";
+  const isTactical = mode === "tactical";
   const bgImage = (game.theme.backgroundImage || "").trim();
+  const meshColors = (game.theme.meshColors || []).map((c) => c.trim()).filter(Boolean);
+  const showMesh = !bgImage && meshColors.length >= 2;
 
   async function leave() {
     await fetch("/api/leave", { method: "POST", credentials: "include" });
@@ -43,7 +50,11 @@ export function GamePage({ data, onLeave }: Props) {
     ["--muted-fg" as string]: isApple ? "#6e6e73" : "#9aa7b8",
     ["--border" as string]: isApple
       ? "rgba(0,0,0,0.08)"
-      : "rgba(232,238,245,0.14)",
+      : isShine
+        ? "rgba(203,213,225,0.24)"
+        : isGlow
+          ? "rgba(248,250,252,0.16)"
+          : "rgba(232,238,245,0.14)",
     ["--lightbar-red" as string]: "#ef4444",
     ["--lightbar-blue" as string]: "#3b82f6",
     color: game.theme.fg,
@@ -55,9 +66,16 @@ export function GamePage({ data, onLeave }: Props) {
       style={style}
       className={cn(
         "relative isolate flex h-dvh flex-col overflow-hidden",
-        isApple ? "font-apple" : "font-tactical",
+        isTactical ? "font-tactical" : "font-apple",
       )}
     >
+      {showMesh && (
+        <MeshGradientBackground
+          colors={meshColors}
+          speed={game.theme.meshSpeed ?? 1}
+          meshStyle={game.theme.meshStyle || "mesh"}
+        />
+      )}
       {bgImage ? (
         <>
           <div
@@ -76,6 +94,16 @@ export function GamePage({ data, onLeave }: Props) {
             aria-hidden
           />
         </>
+      ) : showMesh ? (
+        <div
+          className="pointer-events-none fixed inset-0 -z-10"
+          style={{
+            background: isApple
+              ? "radial-gradient(ellipse at center, transparent 62%, rgba(245,245,247,0.4) 100%)"
+              : "radial-gradient(ellipse at center, transparent 56%, rgba(0,0,0,0.28) 100%)",
+          }}
+          aria-hidden
+        />
       ) : (
         <div
           className="pointer-events-none fixed inset-0 -z-10"
@@ -84,6 +112,13 @@ export function GamePage({ data, onLeave }: Props) {
               ? `radial-gradient(ellipse at top, #ffffff 0%, ${game.theme.bg} 70%)`
               : `radial-gradient(ellipse at top, #1a2330 0%, ${game.theme.bg} 60%)`,
           }}
+          aria-hidden
+        />
+      )}
+
+      {(isGlow || isShine) && showMesh && (
+        <div
+          className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-24 bg-gradient-to-b from-black/55 to-transparent"
           aria-hidden
         />
       )}

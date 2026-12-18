@@ -2,20 +2,140 @@ import { DatabaseSync } from "node:sqlite";
 import bcrypt from "bcryptjs";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import { APPLE_PHRASES, BODYCAM_PHRASES } from "./seed-phrases.js";
+import {
+  APPLE_MESH,
+  BODYCAM_MESH,
+  BODYCAM_MESH_MIGRATION_KEY,
+  LEGACY_BODYCAM_ACCENT,
+  NPI27_MESH,
+  WWDC27_MESH,
+  meshColorsToJson,
+  parseStoredMeshColors,
+} from "./mesh-themes.js";
+import {
+  APPLE_PHRASES,
+  BODYCAM_PHRASES,
+  NPI27_PHRASES,
+  WWDC27_PHRASES,
+} from "./seed-phrases.js";
 
+/** Previous default still image. Cleared once so the mesh gradient can show. */
 export const BODYCAM_BACKGROUND = "/backgrounds/bodycam-bg.jpg";
 export const BODYCAM_FREE_ICON = "/icons/police-badge.svg";
+export const WWDC27_FREE_ICON = "/icons/wwdc-glow.svg";
+export const NPI27_FREE_ICON = "/icons/npi-shine.svg";
 
-/** Police / bodycam theme tokens applied on seed and startup backfill. */
+/** Police / bodycam theme tokens. The board sits on the animated mesh, not a still. */
 export const BODYCAM_THEME = {
   bg: "#070b12",
   fg: "#e8eef5",
   accent: "#ef4444",
   style: "tactical",
-  backgroundImage: BODYCAM_BACKGROUND,
+  backgroundImage: "",
   freeIcon: BODYCAM_FREE_ICON,
 } as const;
+
+export const WWDC27_THEME = {
+  bg: "#0b0f17",
+  fg: "#f8fafc",
+  accent: "#f5b942",
+  style: "glow",
+  backgroundImage: "",
+  freeIcon: WWDC27_FREE_ICON,
+} as const;
+
+export const NPI27_THEME = {
+  bg: "#091529",
+  fg: "#f8fafc",
+  accent: "#6596CE",
+  style: "shine",
+  backgroundImage: "",
+  freeIcon: NPI27_FREE_ICON,
+} as const;
+
+type SeedGame = {
+  name: string;
+  slug: string;
+  password: string;
+  themeBg: string;
+  themeFg: string;
+  themeAccent: string;
+  themeStyle: string;
+  backgroundImage: string;
+  freeIcon: string;
+  freeLabel: string;
+  phrases: readonly string[];
+  meshColors: readonly string[];
+  meshSpeed: number;
+  meshStyle: string;
+};
+
+const SEED_GAMES: SeedGame[] = [
+  {
+    name: "Bodycam Bingo",
+    slug: "bodycam",
+    password: "bodycam",
+    themeBg: BODYCAM_THEME.bg,
+    themeFg: BODYCAM_THEME.fg,
+    themeAccent: BODYCAM_THEME.accent,
+    themeStyle: BODYCAM_THEME.style,
+    backgroundImage: BODYCAM_THEME.backgroundImage,
+    freeIcon: BODYCAM_THEME.freeIcon,
+    freeLabel: "FREE",
+    phrases: BODYCAM_PHRASES,
+    meshColors: BODYCAM_MESH.colors,
+    meshSpeed: BODYCAM_MESH.speed,
+    meshStyle: BODYCAM_MESH.style,
+  },
+  {
+    name: "Apple Keynote Bingo",
+    slug: "apple",
+    password: "apple",
+    themeBg: "#f5f5f7",
+    themeFg: "#1d1d1f",
+    themeAccent: "#0071e3",
+    themeStyle: "apple",
+    backgroundImage: "",
+    freeIcon: "",
+    freeLabel: "FREE",
+    phrases: APPLE_PHRASES,
+    meshColors: APPLE_MESH.colors,
+    meshSpeed: APPLE_MESH.speed,
+    meshStyle: APPLE_MESH.style,
+  },
+  {
+    name: "WWDC27 Keynote Bingo",
+    slug: "wwdc27",
+    password: "wwdc27",
+    themeBg: WWDC27_THEME.bg,
+    themeFg: WWDC27_THEME.fg,
+    themeAccent: WWDC27_THEME.accent,
+    themeStyle: WWDC27_THEME.style,
+    backgroundImage: WWDC27_THEME.backgroundImage,
+    freeIcon: WWDC27_THEME.freeIcon,
+    freeLabel: "FREE",
+    phrases: WWDC27_PHRASES,
+    meshColors: WWDC27_MESH.colors,
+    meshSpeed: WWDC27_MESH.speed,
+    meshStyle: WWDC27_MESH.style,
+  },
+  {
+    name: "NPI27 Keynote Bingo",
+    slug: "npi27",
+    password: "npi27",
+    themeBg: NPI27_THEME.bg,
+    themeFg: NPI27_THEME.fg,
+    themeAccent: NPI27_THEME.accent,
+    themeStyle: NPI27_THEME.style,
+    backgroundImage: NPI27_THEME.backgroundImage,
+    freeIcon: NPI27_THEME.freeIcon,
+    freeLabel: "FREE",
+    phrases: NPI27_PHRASES,
+    meshColors: NPI27_MESH.colors,
+    meshSpeed: NPI27_MESH.speed,
+    meshStyle: NPI27_MESH.style,
+  },
+];
 
 export type GameRow = {
   id: number;
@@ -28,6 +148,9 @@ export type GameRow = {
   theme_style: string;
   background_image: string;
   free_icon: string;
+  mesh_colors: string;
+  mesh_speed: number;
+  mesh_style: string;
   free_label: string;
   active: number;
   created_at: string;
@@ -71,6 +194,9 @@ export function initDb(dbPath: string): DatabaseSync {
       theme_style TEXT NOT NULL DEFAULT 'tactical',
       background_image TEXT NOT NULL DEFAULT '',
       free_icon TEXT NOT NULL DEFAULT '',
+      mesh_colors TEXT NOT NULL DEFAULT '',
+      mesh_speed REAL NOT NULL DEFAULT 1,
+      mesh_style TEXT NOT NULL DEFAULT '',
       free_label TEXT NOT NULL DEFAULT 'FREE',
       active INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -88,9 +214,10 @@ export function initDb(dbPath: string): DatabaseSync {
   `);
 
   migrateSchema();
-  seedIfEmpty();
+  ensureSeededGames();
   backfillBodycamTheme();
   backfillBodycamFreeIcon();
+  backfillMeshThemes();
   return db;
 }
 
@@ -108,41 +235,65 @@ export function migrateSchema(): void {
   if (!cols.has("free_icon")) {
     db.exec("ALTER TABLE games ADD COLUMN free_icon TEXT NOT NULL DEFAULT ''");
   }
+  if (!cols.has("mesh_colors")) {
+    db.exec("ALTER TABLE games ADD COLUMN mesh_colors TEXT NOT NULL DEFAULT ''");
+  }
+  if (!cols.has("mesh_speed")) {
+    db.exec("ALTER TABLE games ADD COLUMN mesh_speed REAL NOT NULL DEFAULT 1");
+  }
+  if (!cols.has("mesh_style")) {
+    db.exec("ALTER TABLE games ADD COLUMN mesh_style TEXT NOT NULL DEFAULT ''");
+  }
 }
 
 /**
- * When an existing bodycam row has an empty background_image, set the police
- * background path and refreshed theme tokens so live odin picks them up without
- * wiping the database.
+ * One-time bodycam migration onto the mesh gradient.
+ * - Legacy gold accent with no custom still is refreshed to the police tokens.
+ * - The old default still (`/backgrounds/bodycam-bg.jpg`) is cleared once.
+ * - A custom background_image, name, phrases, or later accent edit is left alone.
+ * Steady state keeps background_image empty, so this must not rerun every boot
+ * or it would clobber admin theme edits.
  */
 export function backfillBodycamTheme(): void {
+  if (getMeta(BODYCAM_MESH_MIGRATION_KEY) === "1") return;
+
   const row = db
     .prepare(
-      `SELECT id, background_image FROM games WHERE slug = 'bodycam'`,
+      `SELECT id, background_image, theme_accent FROM games WHERE slug = 'bodycam'`,
     )
-    .get() as { id: number; background_image: string | null } | undefined;
-  if (!row) return;
+    .get() as
+    | { id: number; background_image: string | null; theme_accent: string | null }
+    | undefined;
 
-  const current = (row.background_image ?? "").trim();
-  if (current !== "") return;
+  if (row) {
+    const current = (row.background_image ?? "").trim();
+    const legacyStill = current === BODYCAM_BACKGROUND;
+    const unsetStill = current === "";
+    if ((unsetStill || legacyStill) && row.theme_accent === LEGACY_BODYCAM_ACCENT) {
+      db.prepare(
+        `UPDATE games SET
+           theme_bg = ?,
+           theme_fg = ?,
+           theme_accent = ?,
+           theme_style = ?,
+           updated_at = datetime('now')
+         WHERE id = ?`,
+      ).run(
+        BODYCAM_THEME.bg,
+        BODYCAM_THEME.fg,
+        BODYCAM_THEME.accent,
+        BODYCAM_THEME.style,
+        row.id,
+      );
+    }
+    if (legacyStill) {
+      db.prepare(
+        `UPDATE games SET background_image = '', updated_at = datetime('now') WHERE id = ?`,
+      ).run(row.id);
+    }
+  }
 
-  db.prepare(
-    `UPDATE games SET
-       background_image = ?,
-       theme_bg = ?,
-       theme_fg = ?,
-       theme_accent = ?,
-       theme_style = ?,
-       updated_at = datetime('now')
-     WHERE id = ?`,
-  ).run(
-    BODYCAM_THEME.backgroundImage,
-    BODYCAM_THEME.bg,
-    BODYCAM_THEME.fg,
-    BODYCAM_THEME.accent,
-    BODYCAM_THEME.style,
-    row.id,
-  );
+  setMeta(BODYCAM_MESH_MIGRATION_KEY, "1");
 }
 
 /**
@@ -163,49 +314,76 @@ export function backfillBodycamFreeIcon(): void {
   ).run(BODYCAM_THEME.freeIcon, row.id);
 }
 
-function seedIfEmpty(): void {
-  const count = db.prepare("SELECT COUNT(*) AS c FROM games").get() as { c: number };
-  if (count.c > 0) return;
-
+/**
+ * Insert any starter game whose slug is missing.
+ * Existing rows (including admin edits) are not updated here.
+ */
+function ensureSeededGames(): void {
   const insertGame = db.prepare(`
-    INSERT INTO games (name, slug, password_hash, theme_bg, theme_fg, theme_accent, theme_style, background_image, free_icon, free_label, active)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+    INSERT INTO games (
+      name, slug, password_hash, theme_bg, theme_fg, theme_accent, theme_style,
+      background_image, free_icon, free_label, active, mesh_colors, mesh_speed, mesh_style
+    )
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
   `);
   const insertPhrase = db.prepare(
     "INSERT INTO phrases (game_id, text, sort_order) VALUES (?, ?, ?)",
   );
+  const findSlug = db.prepare("SELECT id FROM games WHERE slug = ?");
 
-  const bodycam = insertGame.run(
-    "Bodycam Bingo",
-    "bodycam",
-    bcrypt.hashSync("bodycam", 10),
-    BODYCAM_THEME.bg,
-    BODYCAM_THEME.fg,
-    BODYCAM_THEME.accent,
-    BODYCAM_THEME.style,
-    BODYCAM_THEME.backgroundImage,
-    BODYCAM_THEME.freeIcon,
-    "FREE",
-  );
-  BODYCAM_PHRASES.forEach((text, i) => {
-    insertPhrase.run(Number(bodycam.lastInsertRowid), text, i);
-  });
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    for (const game of SEED_GAMES) {
+      const existing = findSlug.get(game.slug) as { id: number } | undefined;
+      if (existing) continue;
+      const row = insertGame.run(
+        game.name,
+        game.slug,
+        bcrypt.hashSync(game.password, 10),
+        game.themeBg,
+        game.themeFg,
+        game.themeAccent,
+        game.themeStyle,
+        game.backgroundImage,
+        game.freeIcon,
+        game.freeLabel,
+        meshColorsToJson(game.meshColors),
+        game.meshSpeed,
+        game.meshStyle,
+      );
+      const id = Number(row.lastInsertRowid);
+      game.phrases.forEach((text, i) => {
+        insertPhrase.run(id, text, i);
+      });
+    }
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+}
 
-  const apple = insertGame.run(
-    "Apple Keynote Bingo",
-    "apple",
-    bcrypt.hashSync("apple", 10),
-    "#f5f5f7",
-    "#1d1d1f",
-    "#0071e3",
-    "apple",
-    "",
-    "",
-    "FREE",
+/**
+ * Known games with an empty mesh_colors list pick up their palette.
+ * A non-empty value is an admin edit and is left alone. Other columns stay put.
+ */
+export function backfillMeshThemes(): void {
+  const find = db.prepare(
+    "SELECT id, mesh_colors FROM games WHERE slug = ?",
   );
-  APPLE_PHRASES.forEach((text, i) => {
-    insertPhrase.run(Number(apple.lastInsertRowid), text, i);
-  });
+  const fill = db.prepare(
+    `UPDATE games SET mesh_colors = ?, mesh_speed = ?, mesh_style = ?, updated_at = datetime('now')
+     WHERE id = ?`,
+  );
+
+  for (const game of SEED_GAMES) {
+    const row = find.get(game.slug) as
+      | { id: number; mesh_colors: string | null }
+      | undefined;
+    if (!row) continue;
+    if ((row.mesh_colors ?? "").trim() !== "") continue;
+    fill.run(meshColorsToJson(game.meshColors), game.meshSpeed, game.meshStyle, row.id);
+  }
 }
 
 export function getMeta(key: string): string | null {
@@ -236,6 +414,9 @@ export function publicGame(game: GameRow) {
       style: game.theme_style,
       backgroundImage: game.background_image || "",
       freeIcon: game.free_icon || "",
+      meshColors: parseStoredMeshColors(game.mesh_colors),
+      meshSpeed: Number.isFinite(game.mesh_speed) ? game.mesh_speed : 1,
+      meshStyle: game.mesh_style || "",
     },
     freeLabel: game.free_label,
   };
