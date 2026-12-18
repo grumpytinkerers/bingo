@@ -3,7 +3,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  DARK_CANVAS_BLOB_ANCHORS,
+  DARK_CANVAS_FALLOFF,
   DARK_CANVAS_INK,
+  DARK_CANVAS_MASK_SCALE,
   DARK_CANVAS_VOID,
   ENTRY_MESH_COLORS,
   ENTRY_MESH_STYLE,
@@ -13,12 +16,15 @@ import {
   MESH_MAX_INTERNAL_WIDTH,
   MESH_WIDTH_SCALE,
   REDUCED_MOTION_QUERY,
+  analyzeDarkCanvasLuminance,
   hexToRgb,
   meshInternalSize,
   meshMotion,
   meshShouldAnimate,
   meshShouldPauseForVisibility,
   meshShouldSkipFrame,
+  mixDarkCanvasBlobs,
+  sampleDarkCanvasColor,
   splitMeshPalette,
 } from "@/lib/mesh-gradient";
 import { GAME_TAGLINES, themeMode } from "@/lib/theme-mode";
@@ -77,7 +83,7 @@ describe("mesh gradient palette", () => {
     expect(meshShouldPauseForVisibility(false)).toBe(false);
   });
 
-  it("ships a warped, dithered darkCanvas fragment shader", () => {
+  it("ships a warped, dithered darkCanvas fragment shader with normalized blob mix", () => {
     expect(FRAGMENT_SHADER).toMatch(/precision mediump float/);
     expect(FRAGMENT_SHADER).toMatch(/fbm/);
     expect(FRAGMENT_SHADER).toMatch(/vnoise/);
@@ -87,10 +93,47 @@ describe("mesh gradient palette", () => {
     expect(FRAGMENT_SHADER).toMatch(/u_shine/);
     expect(FRAGMENT_SHADER).toMatch(/u_darkCanvas/);
     expect(FRAGMENT_SHADER).toMatch(/darkCanvasColor/);
-    expect(FRAGMENT_SHADER).toMatch(/0\.012,\s*0\.016,\s*0\.031/);
+    expect(FRAGMENT_SHADER).toMatch(/vec2\(0\.15,\s*0\.20\)/);
+    expect(FRAGMENT_SHADER).toMatch(/vec2\(0\.85,\s*0\.22\)/);
+    expect(FRAGMENT_SHADER).toMatch(/vec2\(0\.18,\s*0\.82\)/);
+    expect(FRAGMENT_SHADER).toMatch(/vec2\(0\.84,\s*0\.78\)/);
+    expect(FRAGMENT_SHADER).toMatch(/\/ max\(wSum,\s*0\.001\)/);
+    expect(FRAGMENT_SHADER).toMatch(
+      /smoothstep\(0\.0,\s*1\.0,\s*clamp\(wSum,\s*0\.0,\s*1\.0\)\)\s*\*\s*0\.55/,
+    );
+    expect(FRAGMENT_SHADER).toMatch(/mix\(vec3\(0\.0\),\s*blobColor,\s*mask\)/);
+    expect(FRAGMENT_SHADER).not.toMatch(/glow\s*\+=\s*tint\s*\*\s*w/);
     const open = FRAGMENT_SHADER.match(/\{/g)?.length ?? 0;
     const close = FRAGMENT_SHADER.match(/\}/g)?.length ?? 0;
     expect(open).toBe(close);
+  });
+
+  it("keeps darkCanvas mostly black with bounded luminance and four quadrant hues", () => {
+    expect(DARK_CANVAS_BLOB_ANCHORS).toEqual([
+      [0.15, 0.2],
+      [0.85, 0.22],
+      [0.18, 0.82],
+      [0.84, 0.78],
+    ]);
+    expect(DARK_CANVAS_FALLOFF).toBe(40);
+    expect(DARK_CANVAS_MASK_SCALE).toBe(0.55);
+
+    const colors = ENTRY_MESH_COLORS.map((c) => hexToRgb(c)!);
+    // Overlapping equal weights must normalize — never sum past the accents themselves.
+    const overlapped = mixDarkCanvasBlobs(colors, [1, 1, 1, 1]);
+    expect(Math.max(...overlapped)).toBeLessThanOrEqual(DARK_CANVAS_MASK_SCALE + 1e-9);
+
+    const center = sampleDarkCanvasColor(0.5, 0.5, 0, colors, 0.7);
+    expect(Math.max(...center)).toBeLessThan(0.08);
+
+    const stats = analyzeDarkCanvasLuminance(colors);
+    expect(stats.darkRatio).toBeGreaterThanOrEqual(0.7);
+    expect(stats.darkRatio).toBeLessThanOrEqual(0.85);
+    expect(stats.meanLuminance).toBeLessThan(0.12);
+    expect(stats.maxChannel).toBeLessThanOrEqual(0.62);
+    expect(stats.maxLuminance).toBeLessThan(0.62);
+    expect(stats.maxChannel).toBeLessThan(0.95);
+    expect(stats.quadrantHuesPresent).toBe(true);
   });
 });
 
@@ -133,6 +176,9 @@ describe("keynote themes render through the mesh background", () => {
     expect(component).toMatch(/getContext\("2d"\)/);
     expect(component).toMatch(/u_darkCanvas/);
     expect(component).toMatch(/motion\.darkCanvas/);
+    expect(component).toMatch(/sampleDarkCanvasColor/);
+    expect(component).toMatch(/putImageData/);
+    expect(component).not.toMatch(/globalCompositeOperation\s*=\s*["']lighter["']/);
     expect(REDUCED_MOTION_QUERY).toBe("(prefers-reduced-motion: reduce)");
     expect(component).toMatch(/matchMedia\(REDUCED_MOTION_QUERY\)/);
     expect(component).toMatch(/requestAnimationFrame/);

@@ -9,6 +9,7 @@ import {
   meshShouldAnimate,
   meshShouldPauseForVisibility,
   meshShouldSkipFrame,
+  sampleDarkCanvasColor,
   splitMeshPalette,
   type Rgb,
 } from "@/lib/mesh-gradient";
@@ -161,22 +162,42 @@ function draw2d(
   motion: ReturnType<typeof meshMotion>,
 ) {
   const dark = motion.darkCanvas > 0.5;
-  ctx.fillStyle = dark ? "#030408" : rgbCss(base[0]!);
+  if (dark) {
+    // Normalized blob mix (never additive "lighter" / unclamped sum) — matches GLSL.
+    const image = ctx.createImageData(width, height);
+    const data = image.data;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const rgb = sampleDarkCanvasColor(
+          (x + 0.5) / width,
+          (y + 0.5) / height,
+          time,
+          base,
+          motion.drift,
+        );
+        const i = (y * width + x) * 4;
+        data[i] = Math.round(rgb[0] * 255);
+        data[i + 1] = Math.round(rgb[1] * 255);
+        data[i + 2] = Math.round(rgb[2] * 255);
+        data[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(image, 0, 0);
+    return;
+  }
+
+  ctx.fillStyle = rgbCss(base[0]!);
   ctx.fillRect(0, 0, width, height);
+  ctx.globalCompositeOperation = "source-over";
   for (let y = 0; y < 3; y++) {
     for (let x = 0; x < 3; x++) {
       const phase = x * 1.7 + y * 2.3;
-      const px = dark
-        ? (0.18 + x * 0.32 + Math.sin(time * 0.21 * motion.drift + phase) * 0.16) * width
-        : (x / 2 + Math.sin(time * 0.23 * motion.drift + phase) * 0.12) * width;
-      const py = dark
-        ? (0.22 + y * 0.28 + Math.cos(time * 0.17 * motion.drift + phase * 1.25) * 0.14) *
-          height
-        : (y / 2 + Math.cos(time * 0.19 * motion.drift + phase * 1.3) * 0.12) * height;
+      const px = (x / 2 + Math.sin(time * 0.23 * motion.drift + phase) * 0.12) * width;
+      const py = (y / 2 + Math.cos(time * 0.19 * motion.drift + phase * 1.3) * 0.12) * height;
       const tint = base[(x + y * 2) % 4]!;
-      const radius = Math.max(width, height) * (dark ? 0.32 : 0.55);
+      const radius = Math.max(width, height) * 0.55;
       const g = ctx.createRadialGradient(px, py, 0, px, py, radius);
-      g.addColorStop(0, rgbCss(tint, dark ? 0.55 : 0.9));
+      g.addColorStop(0, rgbCss(tint, 0.9));
       g.addColorStop(1, rgbCss(tint, 0));
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, width, height);
