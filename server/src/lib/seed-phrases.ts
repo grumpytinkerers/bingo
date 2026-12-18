@@ -64,6 +64,7 @@ export const BODYCAM_PHRASES: string[] = [
   "Do you know who I am?",
   "I didn't touch them",
   "I wasn't overdosing",
+  "Suspended / Doesn't have a license",
 ];
 
 export const APPLE_PHRASES: string[] = [

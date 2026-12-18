@@ -8,6 +8,7 @@ import {
   BODYCAM_MESH_MIGRATION_META,
   BODYCAM_PHRASES_20261218_META,
   BODYCAM_PHRASES_CLEANUP_20261218_META,
+  BODYCAM_PHRASES_LICENSE_20261218_META,
   BODYCAM_PHRASES_OVERDOSING_20261218_META,
   DARK_THEMES_MIGRATION_META,
   LEGACY_APPLE_MESH,
@@ -67,6 +68,11 @@ export const BODYCAM_PHRASES_CLEANUP_ADD_20261218 = [
 /** Phrase added by bodycam_phrases_overdosing_20261218 (insert-if-missing). */
 export const BODYCAM_PHRASES_OVERDOSING_20261218 = [
   "I wasn't overdosing",
+] as const;
+
+/** Phrase added by bodycam_phrases_license_20261218 (insert-if-missing). */
+export const BODYCAM_PHRASES_LICENSE_20261218 = [
+  "Suspended / Doesn't have a license",
 ] as const;
 
 /** Previous default still image. Cleared once so the mesh gradient can show. */
@@ -281,6 +287,7 @@ export function initDb(dbPath: string): DatabaseSync {
   migrateBodycamPhrases20261218();
   migrateBodycamPhrasesCleanup20261218();
   migrateBodycamPhrasesOverdosing20261218();
+  migrateBodycamPhrasesLicense20261218();
   return db;
 }
 
@@ -639,6 +646,43 @@ export function migrateBodycamPhrasesOverdosing20261218(): void {
   }
 
   setMeta(BODYCAM_PHRASES_OVERDOSING_20261218_META, "1");
+}
+
+/**
+ * One-time bodycam phrase addition for live odin boards that already ran
+ * earlier 2026-12-18 migrations. Inserts "Suspended / Doesn't have a license"
+ * only when missing (case-insensitive). Existing phrases and admin edits are
+ * left alone.
+ */
+export function migrateBodycamPhrasesLicense20261218(): void {
+  if (getMeta(BODYCAM_PHRASES_LICENSE_20261218_META) === "1") return;
+
+  const row = db
+    .prepare(`SELECT id FROM games WHERE slug = 'bodycam'`)
+    .get() as { id: number } | undefined;
+
+  if (row) {
+    const exists = db.prepare(
+      `SELECT 1 AS ok FROM phrases WHERE game_id = ? AND lower(text) = lower(?) LIMIT 1`,
+    );
+    const maxOrder = db
+      .prepare(
+        `SELECT COALESCE(MAX(sort_order), -1) AS m FROM phrases WHERE game_id = ?`,
+      )
+      .get(row.id) as { m: number };
+    let next = Number(maxOrder.m) + 1;
+    const insert = db.prepare(
+      `INSERT INTO phrases (game_id, text, sort_order) VALUES (?, ?, ?)`,
+    );
+
+    for (const text of BODYCAM_PHRASES_LICENSE_20261218) {
+      if (exists.get(row.id, text)) continue;
+      insert.run(row.id, text, next);
+      next += 1;
+    }
+  }
+
+  setMeta(BODYCAM_PHRASES_LICENSE_20261218_META, "1");
 }
 
 /**

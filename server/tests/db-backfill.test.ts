@@ -10,6 +10,7 @@ import {
   BODYCAM_PHRASES_20261218,
   BODYCAM_PHRASES_CLEANUP_ADD_20261218,
   BODYCAM_PHRASES_CLEANUP_REMOVE_20261218,
+  BODYCAM_PHRASES_LICENSE_20261218,
   BODYCAM_PHRASES_OVERDOSING_20261218,
   BODYCAM_THEME,
   NPI27_THEME,
@@ -24,6 +25,7 @@ import {
   BODYCAM_MESH_MIGRATION_META,
   BODYCAM_PHRASES_20261218_META,
   BODYCAM_PHRASES_CLEANUP_20261218_META,
+  BODYCAM_PHRASES_LICENSE_20261218_META,
   BODYCAM_PHRASES_OVERDOSING_20261218_META,
   DARK_THEMES_MIGRATION_META,
   LEGACY_APPLE_MESH,
@@ -365,6 +367,7 @@ describe("per-game mesh seed on an existing database", () => {
       "CUSTOM BODYCAM PHRASE",
       ...BODYCAM_PHRASES_CLEANUP_ADD_20261218,
       ...BODYCAM_PHRASES_OVERDOSING_20261218,
+      ...BODYCAM_PHRASES_LICENSE_20261218,
     ]);
 
     const appleRow = getDb()
@@ -467,7 +470,8 @@ describe("per-game mesh seed on an existing database", () => {
     expect(bodycamCount.c).toBe(
       1 +
         BODYCAM_PHRASES_CLEANUP_ADD_20261218.length +
-        BODYCAM_PHRASES_OVERDOSING_20261218.length,
+        BODYCAM_PHRASES_OVERDOSING_20261218.length +
+        BODYCAM_PHRASES_LICENSE_20261218.length,
     );
   });
 
@@ -699,6 +703,115 @@ describe("bodycam_phrases_cleanup_20261218 startup migration", () => {
         .prepare(`SELECT text FROM phrases WHERE game_id = ? AND text = ?`)
         .get(game.id, keepDrunk),
     ).toEqual({ text: keepDrunk });
+  });
+});
+
+describe("bodycam_phrases_license_20261218 startup migration", () => {
+  it("adds Suspended / Doesn't have a license when missing, does not duplicate case-insensitively, and is idempotent", () => {
+    initDb(dbPath);
+
+    const game = getDb()
+      .prepare(`SELECT id FROM games WHERE slug = 'bodycam'`)
+      .get() as { id: number };
+    const otherPhrase = "CUSTOM BODYCAM KEEP ME";
+    const phrase = BODYCAM_PHRASES_LICENSE_20261218[0];
+
+    getDb()
+      .prepare(`INSERT INTO phrases (game_id, text, sort_order) VALUES (?, ?, ?)`)
+      .run(game.id, otherPhrase, 9999);
+    getDb()
+      .prepare(
+        `DELETE FROM phrases WHERE game_id = ? AND lower(text) = lower(?)`,
+      )
+      .run(game.id, phrase);
+    getDb()
+      .prepare("DELETE FROM meta WHERE key = ?")
+      .run(BODYCAM_PHRASES_LICENSE_20261218_META);
+
+    const before = getDb()
+      .prepare(`SELECT COUNT(*) AS c FROM phrases WHERE game_id = ?`)
+      .get(game.id) as { c: number };
+
+    closeDb();
+    initDb(dbPath);
+
+    const afterInsert = getDb()
+      .prepare(`SELECT text FROM phrases WHERE game_id = ? ORDER BY sort_order, id`)
+      .all(game.id) as { text: string }[];
+    const texts = afterInsert.map((p) => p.text);
+    expect(texts).toContain(phrase);
+    expect(texts).toContain(otherPhrase);
+    expect(
+      getDb()
+        .prepare(`SELECT COUNT(*) AS c FROM phrases WHERE game_id = ?`)
+        .get(game.id),
+    ).toEqual({ c: before.c + 1 });
+    expect(
+      getDb()
+        .prepare("SELECT value FROM meta WHERE key = ?")
+        .get(BODYCAM_PHRASES_LICENSE_20261218_META),
+    ).toEqual({ value: "1" });
+
+    // Already present with different casing: do not duplicate.
+    getDb()
+      .prepare(
+        `UPDATE phrases SET text = ? WHERE game_id = ? AND text = ?`,
+      )
+      .run("suspended / doesn't have a license", game.id, phrase);
+    getDb()
+      .prepare("DELETE FROM meta WHERE key = ?")
+      .run(BODYCAM_PHRASES_LICENSE_20261218_META);
+
+    const midCount = getDb()
+      .prepare(`SELECT COUNT(*) AS c FROM phrases WHERE game_id = ?`)
+      .get(game.id) as { c: number };
+
+    closeDb();
+    initDb(dbPath);
+
+    const caseRows = getDb()
+      .prepare(
+        `SELECT text FROM phrases
+         WHERE game_id = ? AND lower(text) = lower(?)`,
+      )
+      .all(game.id, phrase) as { text: string }[];
+    expect(caseRows).toHaveLength(1);
+    expect(caseRows[0].text).toBe("suspended / doesn't have a license");
+    expect(
+      getDb()
+        .prepare(`SELECT COUNT(*) AS c FROM phrases WHERE game_id = ?`)
+        .get(game.id),
+    ).toEqual({ c: midCount.c });
+
+    // Idempotent re-run with phrase already present (exact casing restored).
+    getDb()
+      .prepare(
+        `UPDATE phrases SET text = ? WHERE game_id = ? AND lower(text) = lower(?)`,
+      )
+      .run(phrase, game.id, phrase);
+    getDb()
+      .prepare("DELETE FROM meta WHERE key = ?")
+      .run(BODYCAM_PHRASES_LICENSE_20261218_META);
+
+    const beforeIdempotent = getDb()
+      .prepare(`SELECT text FROM phrases WHERE game_id = ? ORDER BY sort_order, id`)
+      .all(game.id) as { text: string }[];
+
+    closeDb();
+    initDb(dbPath);
+
+    const again = getDb()
+      .prepare(`SELECT text FROM phrases WHERE game_id = ? ORDER BY sort_order, id`)
+      .all(game.id) as { text: string }[];
+    expect(again.map((p) => p.text)).toEqual(beforeIdempotent.map((p) => p.text));
+    expect(
+      again.filter((p) => p.text.toLowerCase() === phrase.toLowerCase()),
+    ).toHaveLength(1);
+    expect(
+      getDb()
+        .prepare(`SELECT text FROM phrases WHERE game_id = ? AND text = ?`)
+        .get(game.id, otherPhrase),
+    ).toEqual({ text: otherPhrase });
   });
 });
 
