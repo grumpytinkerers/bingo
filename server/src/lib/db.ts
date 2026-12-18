@@ -7,6 +7,7 @@ import {
   BODYCAM_MESH,
   BODYCAM_MESH_MIGRATION_META,
   BODYCAM_PHRASES_20261218_META,
+  BODYCAM_PHRASES_CLEANUP_20261218_META,
   DARK_THEMES_MIGRATION_META,
   LEGACY_APPLE_MESH,
   LEGACY_APPLE_THEME,
@@ -32,6 +33,34 @@ import {
 export const BODYCAM_PHRASES_20261218 = [
   "Call an amberlambs",
   "I AM NOT A MAN",
+] as const;
+
+/** Near-duplicates removed by bodycam_phrases_cleanup_20261218. */
+export const BODYCAM_PHRASES_CLEANUP_REMOVE_20261218 = [
+  "I swear, that's not mine",
+  "I was going the speed limit",
+  "I've had nothing to drink",
+  "Can I see your badge?",
+  "You have no reason to search me",
+] as const;
+
+/** Phrases added by bodycam_phrases_cleanup_20261218 (insert-if-missing). */
+export const BODYCAM_PHRASES_CLEANUP_ADD_20261218 = [
+  "Call an amberlambs",
+  "I AM NOT A MAN",
+  "What's your name and badge number?",
+  "I only had two drinks",
+  `"You're under arrest" - "No I'm not"`,
+  "I'm not resisting!",
+  "I'm traveling, not driving",
+  "Am I being detained?",
+  "These aren't my pants",
+  "I'm not getting out of the car",
+  "My handcuffs are too tight",
+  "I'm claustrophobic",
+  "I'm pregnant",
+  "Do you know who I am?",
+  "I didn't touch them",
 ] as const;
 
 /** Previous default still image. Cleared once so the mesh gradient can show. */
@@ -244,6 +273,7 @@ export function initDb(dbPath: string): DatabaseSync {
   migrateDarkSeededThemes();
   backfillMeshThemes();
   migrateBodycamPhrases20261218();
+  migrateBodycamPhrasesCleanup20261218();
   return db;
 }
 
@@ -522,6 +552,50 @@ export function migrateBodycamPhrases20261218(): void {
   }
 
   setMeta(BODYCAM_PHRASES_20261218_META, "1");
+}
+
+/**
+ * One-time bodycam phrase cleanup for live odin boards:
+ * remove near-duplicates (case-insensitive), keep "I'm not drunk" and all other
+ * existing/custom phrases, then insert the new set only when missing
+ * (case-insensitive). Idempotent via meta flag.
+ */
+export function migrateBodycamPhrasesCleanup20261218(): void {
+  if (getMeta(BODYCAM_PHRASES_CLEANUP_20261218_META) === "1") return;
+
+  const row = db
+    .prepare(`SELECT id FROM games WHERE slug = 'bodycam'`)
+    .get() as { id: number } | undefined;
+
+  if (row) {
+    const remove = db.prepare(
+      `DELETE FROM phrases WHERE game_id = ? AND lower(text) = lower(?)`,
+    );
+    for (const text of BODYCAM_PHRASES_CLEANUP_REMOVE_20261218) {
+      remove.run(row.id, text);
+    }
+
+    const exists = db.prepare(
+      `SELECT 1 AS ok FROM phrases WHERE game_id = ? AND lower(text) = lower(?) LIMIT 1`,
+    );
+    const maxOrder = db
+      .prepare(
+        `SELECT COALESCE(MAX(sort_order), -1) AS m FROM phrases WHERE game_id = ?`,
+      )
+      .get(row.id) as { m: number };
+    let next = Number(maxOrder.m) + 1;
+    const insert = db.prepare(
+      `INSERT INTO phrases (game_id, text, sort_order) VALUES (?, ?, ?)`,
+    );
+
+    for (const text of BODYCAM_PHRASES_CLEANUP_ADD_20261218) {
+      if (exists.get(row.id, text)) continue;
+      insert.run(row.id, text, next);
+      next += 1;
+    }
+  }
+
+  setMeta(BODYCAM_PHRASES_CLEANUP_20261218_META, "1");
 }
 
 /**

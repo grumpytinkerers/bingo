@@ -1,7 +1,7 @@
 /** Seed phrase lists for initial games. */
 
 export const BODYCAM_PHRASES: string[] = [
-  // DonutBingo set (24)
+  // DonutBingo set (24, minus near-duplicates removed 2026-12-18)
   "You've got the wrong person",
   "I know my rights",
   "Why are you stopping me?",
@@ -13,10 +13,8 @@ export const BODYCAM_PHRASES: string[] = [
   "I was just walking home",
   "I'm not answering any questions",
   "I have PTSD",
-  "You have no reason to search me",
   "Am I under arrest?",
   "I can't be arrested",
-  "I swear, that's not mine",
   "Can you explain what's happening?",
   "That's not mine",
   "I was just trying to help",
@@ -31,13 +29,11 @@ export const BODYCAM_PHRASES: string[] = [
   "Do you have a warrant?",
   "I'm recording you",
   "What's the reasonable suspicion?",
-  "I was going the speed limit",
   "My license is valid",
   "This is harassment",
   "I pay your salary",
   "Get a supervisor",
   "I'm not drunk",
-  "I've had nothing to drink",
   "Where's your bodycam?",
   "Is this a free country?",
   "Touch me and I'll sue",
@@ -48,13 +44,25 @@ export const BODYCAM_PHRASES: string[] = [
   "Are you serious right now?",
   "I wasn't speeding",
   "My registration is in the glovebox",
-  "Can I see your badge?",
   "This is profiling",
   "I want a lawyer",
   "Hands off my property",
   "I'm cooperating",
   "Call an amberlambs",
   "I AM NOT A MAN",
+  "What's your name and badge number?",
+  "I only had two drinks",
+  `"You're under arrest" - "No I'm not"`,
+  "I'm not resisting!",
+  "I'm traveling, not driving",
+  "Am I being detained?",
+  "These aren't my pants",
+  "I'm not getting out of the car",
+  "My handcuffs are too tight",
+  "I'm claustrophobic",
+  "I'm pregnant",
+  "Do you know who I am?",
+  "I didn't touch them",
 ];
 
 export const APPLE_PHRASES: string[] = [

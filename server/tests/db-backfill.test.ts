@@ -8,6 +8,8 @@ import {
   BODYCAM_BACKGROUND,
   BODYCAM_FREE_ICON,
   BODYCAM_PHRASES_20261218,
+  BODYCAM_PHRASES_CLEANUP_ADD_20261218,
+  BODYCAM_PHRASES_CLEANUP_REMOVE_20261218,
   BODYCAM_THEME,
   NPI27_THEME,
   WWDC27_THEME,
@@ -20,6 +22,7 @@ import {
   BODYCAM_MESH,
   BODYCAM_MESH_MIGRATION_META,
   BODYCAM_PHRASES_20261218_META,
+  BODYCAM_PHRASES_CLEANUP_20261218_META,
   DARK_THEMES_MIGRATION_META,
   LEGACY_APPLE_MESH,
   LEGACY_APPLE_THEME,
@@ -358,7 +361,7 @@ describe("per-game mesh seed on an existing database", () => {
       .all() as { text: string }[];
     expect(bodycamPhrases.map((p) => p.text)).toEqual([
       "CUSTOM BODYCAM PHRASE",
-      ...BODYCAM_PHRASES_20261218,
+      ...BODYCAM_PHRASES_CLEANUP_ADD_20261218,
     ]);
 
     const appleRow = getDb()
@@ -458,7 +461,7 @@ describe("per-game mesh seed on an existing database", () => {
          WHERE game_id = (SELECT id FROM games WHERE slug = 'bodycam')`,
       )
       .get() as { c: number };
-    expect(bodycamCount.c).toBe(1 + BODYCAM_PHRASES_20261218.length);
+    expect(bodycamCount.c).toBe(1 + BODYCAM_PHRASES_CLEANUP_ADD_20261218.length);
   });
 
   it("backfills an empty mesh palette without touching a custom one", () => {
@@ -512,6 +515,13 @@ describe("bodycam_phrases_20261218 startup migration", () => {
         .run(game.id, text);
     }
     getDb().prepare("DELETE FROM meta WHERE key = ?").run(BODYCAM_PHRASES_20261218_META);
+    // Keep cleanup flagged so this test isolates the earlier additive migration.
+    getDb()
+      .prepare(
+        `INSERT INTO meta (key, value) VALUES (?, '1')
+         ON CONFLICT(key) DO UPDATE SET value = '1'`,
+      )
+      .run(BODYCAM_PHRASES_CLEANUP_20261218_META);
 
     const before = getDb()
       .prepare(`SELECT COUNT(*) AS c FROM phrases WHERE game_id = ?`)
@@ -550,6 +560,12 @@ describe("bodycam_phrases_20261218 startup migration", () => {
       )
       .run("i am not a man", game.id, "I AM NOT A MAN");
     getDb().prepare("DELETE FROM meta WHERE key = ?").run(BODYCAM_PHRASES_20261218_META);
+    getDb()
+      .prepare(
+        `INSERT INTO meta (key, value) VALUES (?, '1')
+         ON CONFLICT(key) DO UPDATE SET value = '1'`,
+      )
+      .run(BODYCAM_PHRASES_CLEANUP_20261218_META);
 
     const midCount = getDb()
       .prepare(`SELECT COUNT(*) AS c FROM phrases WHERE game_id = ?`)
@@ -582,6 +598,100 @@ describe("bodycam_phrases_20261218 startup migration", () => {
         .prepare(`SELECT text FROM phrases WHERE game_id = ? AND text = ?`)
         .get(game.id, otherPhrase),
     ).toEqual({ text: otherPhrase });
+  });
+});
+
+describe("bodycam_phrases_cleanup_20261218 startup migration", () => {
+  it("removes near-duplicates, keeps I'm not drunk and customs, adds new phrases without duplicates, and is idempotent", () => {
+    initDb(dbPath);
+
+    const game = getDb()
+      .prepare(`SELECT id FROM games WHERE slug = 'bodycam'`)
+      .get() as { id: number };
+    const customPhrase = "CUSTOM BODYCAM KEEP ME";
+    const keepDrunk = "I'm not drunk";
+
+    // Simulate a pre-cleanup live board: near-duplicates present (mixed casing),
+    // keep-phrase present, custom present, and most new phrases missing.
+    getDb().prepare(`DELETE FROM phrases WHERE game_id = ?`).run(game.id);
+    const insert = getDb().prepare(
+      `INSERT INTO phrases (game_id, text, sort_order) VALUES (?, ?, ?)`,
+    );
+    insert.run(game.id, customPhrase, 0);
+    insert.run(game.id, keepDrunk, 1);
+    insert.run(game.id, "i swear, that's not mine", 2);
+    insert.run(game.id, "I WAS GOING THE SPEED LIMIT", 3);
+    insert.run(game.id, "I've had nothing to drink", 4);
+    insert.run(game.id, "can i see your badge?", 5);
+    insert.run(game.id, "You have no reason to search me", 6);
+    // Already-present new phrase with different casing — must not be duplicated.
+    insert.run(game.id, "call an amberlambs", 7);
+    insert.run(game.id, "I AM NOT A MAN", 8);
+
+    getDb().prepare("DELETE FROM meta WHERE key = ?").run(BODYCAM_PHRASES_CLEANUP_20261218_META);
+
+    closeDb();
+    initDb(dbPath);
+
+    const after = getDb()
+      .prepare(`SELECT text FROM phrases WHERE game_id = ? ORDER BY sort_order, id`)
+      .all(game.id) as { text: string }[];
+    const texts = after.map((p) => p.text);
+    const lower = texts.map((t) => t.toLowerCase());
+
+    for (const removed of BODYCAM_PHRASES_CLEANUP_REMOVE_20261218) {
+      expect(lower).not.toContain(removed.toLowerCase());
+    }
+    expect(texts).toContain(keepDrunk);
+    expect(texts).toContain(customPhrase);
+
+    for (const added of BODYCAM_PHRASES_CLEANUP_ADD_20261218) {
+      expect(lower).toContain(added.toLowerCase());
+    }
+    // Exact casing preserved for newly inserted phrases; existing casing kept.
+    expect(texts).toContain("call an amberlambs");
+    expect(texts).toContain("I AM NOT A MAN");
+    expect(texts).toContain("What's your name and badge number?");
+    expect(texts).toContain(`"You're under arrest" - "No I'm not"`);
+
+    const amberCount = lower.filter((t) => t === "call an amberlambs").length;
+    expect(amberCount).toBe(1);
+
+    expect(
+      getDb()
+        .prepare("SELECT value FROM meta WHERE key = ?")
+        .get(BODYCAM_PHRASES_CLEANUP_20261218_META),
+    ).toEqual({ value: "1" });
+
+    const midCount = getDb()
+      .prepare(`SELECT COUNT(*) AS c FROM phrases WHERE game_id = ?`)
+      .get(game.id) as { c: number };
+    expect(midCount.c).toBe(2 + BODYCAM_PHRASES_CLEANUP_ADD_20261218.length);
+
+    // Idempotent re-run: clear meta, leave data as-is, expect no change.
+    getDb().prepare("DELETE FROM meta WHERE key = ?").run(BODYCAM_PHRASES_CLEANUP_20261218_META);
+    closeDb();
+    initDb(dbPath);
+
+    const again = getDb()
+      .prepare(`SELECT text FROM phrases WHERE game_id = ? ORDER BY sort_order, id`)
+      .all(game.id) as { text: string }[];
+    expect(again.map((p) => p.text)).toEqual(texts);
+    expect(
+      getDb()
+        .prepare(`SELECT COUNT(*) AS c FROM phrases WHERE game_id = ?`)
+        .get(game.id),
+    ).toEqual({ c: midCount.c });
+    expect(
+      getDb()
+        .prepare(`SELECT text FROM phrases WHERE game_id = ? AND text = ?`)
+        .get(game.id, customPhrase),
+    ).toEqual({ text: customPhrase });
+    expect(
+      getDb()
+        .prepare(`SELECT text FROM phrases WHERE game_id = ? AND text = ?`)
+        .get(game.id, keepDrunk),
+    ).toEqual({ text: keepDrunk });
   });
 });
 

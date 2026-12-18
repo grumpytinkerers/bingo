@@ -33,6 +33,9 @@ export const BODYCAM_MESH_MIGRATION_META = "bodycam_mesh_v1";
 /** One-time bodycam phrase additions (2026-12-18). */
 export const BODYCAM_PHRASES_20261218_META = "bodycam_phrases_20261218";
 
+/** One-time bodycam phrase cleanup + additions (2026-12-18 follow-up). */
+export const BODYCAM_PHRASES_CLEANUP_20261218_META = "bodycam_phrases_cleanup_20261218";
+
 /** One-time dark seeded-theme migration for apple / wwdc27 / npi27. */
 export const DARK_THEMES_MIGRATION_META = "dark_themes_v1";
 
