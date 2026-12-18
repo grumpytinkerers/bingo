@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +12,7 @@ type Props = {
 };
 
 export function PasswordGate({ onEntered }: Props) {
+  const navigate = useNavigate();
   const [gameCode, setGameCode] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -19,6 +20,10 @@ export function PasswordGate({ onEntered }: Props) {
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError("");
+    if (gameCode.trim().toLowerCase() === "admin") {
+      navigate("/admin");
+      return;
+    }
     setLoading(true);
     try {
       const res = await fetch("/api/enter", {
@@ -92,12 +97,6 @@ export function PasswordGate({ onEntered }: Props) {
           {loading ? <Loader2 className="animate-spin" /> : null}
           Enter
         </Button>
-        <Link
-          to="/admin"
-          className="mt-5 block text-center text-sm text-white/40 transition-colors hover:text-white/70"
-        >
-          Admin
-        </Link>
       </form>
     </LiquidGlassShell>
   );

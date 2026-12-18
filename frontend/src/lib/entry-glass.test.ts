@@ -39,7 +39,8 @@ describe("liquid-glass entry and admin auth", () => {
     expect(gate).toMatch(/liquid-glass-card/);
     expect(gate).toMatch(/liquid-glass-input/);
     expect(gate).toMatch(/liquid-glass-cta/);
-    expect(gate).toMatch(/to="\/admin"/);
+    expect(gate).not.toMatch(/to="\/admin"/);
+    expect(gate).not.toMatch(/>\s*Admin\s*</);
 
     expect(admin).toMatch(/LiquidGlassShell/);
     expect(admin).toMatch(/liquid-glass-card/);
@@ -73,6 +74,32 @@ describe("liquid-glass entry and admin auth", () => {
     expect(css).not.toMatch(/blur\(40px\)/);
     expect(css).not.toMatch(/liquid-ribbon/);
     expect(css).not.toMatch(/liquid-orbit/);
+  });
+
+  it("hides Admin link on player views and routes admin game-code to /admin without unlock", () => {
+    const gate = readFileSync(join(root, "components/PasswordGate.tsx"), "utf8");
+    const app = readFileSync(join(root, "App.tsx"), "utf8");
+    const game = readFileSync(join(root, "pages/GamePage.tsx"), "utf8");
+
+    expect(gate).not.toMatch(/to="\/admin"/);
+    expect(gate).not.toMatch(/to=\{['"]\/admin['"]\}/);
+    expect(gate).not.toMatch(/>\s*Admin\s*</);
+    expect(gate).not.toMatch(/<Link[\s\S]*Admin/);
+    expect(game).not.toMatch(/to="\/admin"/);
+    expect(game).not.toMatch(/to=\{['"]\/admin['"]\}/);
+    expect(game).not.toMatch(/>\s*Admin\s*</);
+
+    expect(gate).toMatch(/useNavigate/);
+    expect(gate).toMatch(/gameCode\.trim\(\)\.toLowerCase\(\)\s*===\s*["']admin["']/);
+    expect(gate).toMatch(/navigate\(\s*["']\/admin["']\s*\)/);
+    const adminGuard = gate.indexOf('trim().toLowerCase() === "admin"');
+    const unlockCall = gate.indexOf('fetch("/api/enter"');
+    expect(adminGuard).toBeGreaterThan(-1);
+    expect(unlockCall).toBeGreaterThan(-1);
+    expect(adminGuard).toBeLessThan(unlockCall);
+
+    expect(app).toMatch(/path="\/admin"/);
+    expect(app).toMatch(/<AdminPage\s*\/>/);
   });
 
   it("removes every feGaussianBlur / animated SVG ribbon backdrop from the tree", () => {
