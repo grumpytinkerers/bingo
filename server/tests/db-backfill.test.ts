@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { DatabaseSync } from "node:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,10 +7,19 @@ import {
   BODYCAM_BACKGROUND,
   BODYCAM_FREE_ICON,
   BODYCAM_THEME,
+  NPI27_THEME,
+  WWDC27_THEME,
   closeDb,
   getDb,
   initDb,
 } from "../src/lib/db.js";
+import {
+  APPLE_MESH,
+  BODYCAM_MESH,
+  BODYCAM_MESH_MIGRATION_META,
+  NPI27_MESH,
+  WWDC27_MESH,
+} from "../src/lib/mesh-themes.js";
 
 process.env.NODE_ENV = "test";
 process.env.SESSION_SECRET = "test-session-secret-value";
@@ -29,7 +39,7 @@ afterEach(() => {
 });
 
 describe("bodycam background_image startup backfill", () => {
-  it("backfills empty background_image and police theme tokens on existing bodycam row", () => {
+  it("restores police theme tokens on a legacy row and leaves the still empty for the mesh", () => {
     initDb(dbPath);
 
     const seeded = getDb()
@@ -45,9 +55,10 @@ describe("bodycam background_image startup backfill", () => {
       theme_accent: string;
       theme_style: string;
     };
-    expect(seeded.background_image).toBe(BODYCAM_BACKGROUND);
+    expect(seeded.background_image).toBe("");
 
-    // Simulate a live odin DB that already has bodycam but no background yet.
+    // Simulate a pre-mesh odin row: no migration flag, empty still, legacy gold accent.
+    getDb().prepare("DELETE FROM meta WHERE key = ?").run(BODYCAM_MESH_MIGRATION_META);
     getDb()
       .prepare(
         `UPDATE games SET
@@ -71,7 +82,7 @@ describe("bodycam background_image startup backfill", () => {
 
     const backfilled = getDb()
       .prepare(
-        `SELECT background_image, theme_bg, theme_fg, theme_accent, theme_style
+        `SELECT background_image, theme_bg, theme_fg, theme_accent, theme_style, mesh_colors
          FROM games WHERE slug = 'bodycam'`,
       )
       .get() as {
@@ -80,6 +91,7 @@ describe("bodycam background_image startup backfill", () => {
       theme_fg: string;
       theme_accent: string;
       theme_style: string;
+      mesh_colors: string;
     };
 
     expect(backfilled.background_image).toBe(BODYCAM_THEME.backgroundImage);
@@ -87,31 +99,69 @@ describe("bodycam background_image startup backfill", () => {
     expect(backfilled.theme_fg).toBe(BODYCAM_THEME.fg);
     expect(backfilled.theme_accent).toBe(BODYCAM_THEME.accent);
     expect(backfilled.theme_style).toBe(BODYCAM_THEME.style);
+    expect(JSON.parse(backfilled.mesh_colors)).toEqual([...BODYCAM_MESH.colors]);
   });
 
   it("does not overwrite a custom background_image already set on bodycam", () => {
     initDb(dbPath);
     getDb()
-      .prepare(`UPDATE games SET background_image = ? WHERE slug = 'bodycam'`)
-      .run("/custom/bg.jpg");
+      .prepare(
+        `UPDATE games SET background_image = ?, theme_accent = ? WHERE slug = 'bodycam'`,
+      )
+      .run("/custom/bg.jpg", "#123456");
+    getDb().prepare("DELETE FROM meta WHERE key = ?").run(BODYCAM_MESH_MIGRATION_META);
 
     closeDb();
     initDb(dbPath);
 
     const row = getDb()
-      .prepare(`SELECT background_image FROM games WHERE slug = 'bodycam'`)
-      .get() as { background_image: string };
+      .prepare(
+        `SELECT background_image, theme_accent FROM games WHERE slug = 'bodycam'`,
+      )
+      .get() as { background_image: string; theme_accent: string };
     expect(row.background_image).toBe("/custom/bg.jpg");
+    expect(row.theme_accent).toBe("#123456");
   });
 
-  it("exposes backgroundImage on the enter API theme payload", async () => {
+  it("clears the legacy bodycam still once, then leaves a later choice of that path alone", () => {
+    initDb(dbPath);
+    getDb().prepare("DELETE FROM meta WHERE key = ?").run(BODYCAM_MESH_MIGRATION_META);
+    getDb()
+      .prepare(`UPDATE games SET background_image = ? WHERE slug = 'bodycam'`)
+      .run(BODYCAM_BACKGROUND);
+
+    closeDb();
+    initDb(dbPath);
+
+    const cleared = getDb()
+      .prepare(`SELECT background_image, mesh_style FROM games WHERE slug = 'bodycam'`)
+      .get() as { background_image: string; mesh_style: string };
+    expect(cleared.background_image).toBe("");
+    expect(cleared.mesh_style).toBe("pulse");
+
+    getDb()
+      .prepare(`UPDATE games SET background_image = ? WHERE slug = 'bodycam'`)
+      .run(BODYCAM_BACKGROUND);
+    closeDb();
+    initDb(dbPath);
+
+    const kept = getDb()
+      .prepare(`SELECT background_image FROM games WHERE slug = 'bodycam'`)
+      .get() as { background_image: string };
+    expect(kept.background_image).toBe(BODYCAM_BACKGROUND);
+  });
+
+  it("exposes meshColors on the enter API theme payload", async () => {
     initDb(dbPath);
     const { createApp } = await import("../src/app.js");
     const request = (await import("supertest")).default;
     const app = createApp();
     const res = await request(app).post("/api/enter").send({ password: "bodycam" });
     expect(res.status).toBe(200);
-    expect(res.body.game.theme.backgroundImage).toBe(BODYCAM_BACKGROUND);
+    expect(res.body.game.theme.backgroundImage).toBe("");
+    expect(res.body.game.theme.meshColors).toEqual([...BODYCAM_MESH.colors]);
+    expect(res.body.game.theme.meshSpeed).toBe(BODYCAM_MESH.speed);
+    expect(res.body.game.theme.meshStyle).toBe(BODYCAM_MESH.style);
   });
 });
 
@@ -196,5 +246,224 @@ describe("bodycam free_icon startup backfill", () => {
     const res = await request(app).post("/api/enter").send({ password: "bodycam" });
     expect(res.status).toBe(200);
     expect(res.body.game.theme.freeIcon).toBe(BODYCAM_FREE_ICON);
+  });
+});
+
+describe("per-game mesh seed on an existing database", () => {
+  it("adds wwdc27 and npi27 without duplicating or altering bodycam and apple", () => {
+    const raw = new DatabaseSync(dbPath);
+    raw.exec(`
+      CREATE TABLE meta (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      );
+      CREATE TABLE games (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        slug TEXT NOT NULL UNIQUE,
+        password_hash TEXT NOT NULL,
+        theme_bg TEXT NOT NULL DEFAULT '#0b0f14',
+        theme_fg TEXT NOT NULL DEFAULT '#e8eef5',
+        theme_accent TEXT NOT NULL DEFAULT '#c9a227',
+        theme_style TEXT NOT NULL DEFAULT 'tactical',
+        background_image TEXT NOT NULL DEFAULT '',
+        free_icon TEXT NOT NULL DEFAULT '',
+        free_label TEXT NOT NULL DEFAULT 'FREE',
+        active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE TABLE phrases (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+        text TEXT NOT NULL,
+        sort_order INTEGER NOT NULL DEFAULT 0
+      );
+    `);
+    const insert = raw.prepare(
+      `INSERT INTO games (
+         name, slug, password_hash, theme_bg, theme_fg, theme_accent, theme_style,
+         background_image, free_icon, free_label, active
+       ) VALUES (?, ?, 'hash', ?, ?, ?, ?, ?, ?, 'FREE', 1)`,
+    );
+    const bodycam = insert.run(
+      "Night Shift Bingo",
+      "bodycam",
+      "#070b12",
+      "#e8eef5",
+      "#ef4444",
+      "tactical",
+      BODYCAM_BACKGROUND,
+      BODYCAM_FREE_ICON,
+    );
+    const apple = insert.run(
+      "Apple Custom",
+      "apple",
+      "#f5f5f7",
+      "#1d1d1f",
+      "#0071e3",
+      "apple",
+      "",
+      "",
+    );
+    const addPhrase = raw.prepare(
+      "INSERT INTO phrases (game_id, text, sort_order) VALUES (?, ?, 0)",
+    );
+    addPhrase.run(Number(bodycam.lastInsertRowid), "CUSTOM BODYCAM PHRASE");
+    addPhrase.run(Number(apple.lastInsertRowid), "CUSTOM APPLE PHRASE");
+    raw.close();
+
+    initDb(dbPath);
+
+    const games = getDb().prepare("SELECT slug, name FROM games ORDER BY slug").all() as {
+      slug: string;
+      name: string;
+    }[];
+    expect(games.map((g) => g.slug)).toEqual(["apple", "bodycam", "npi27", "wwdc27"]);
+    expect(games.find((g) => g.slug === "bodycam")?.name).toBe("Night Shift Bingo");
+    expect(games.find((g) => g.slug === "apple")?.name).toBe("Apple Custom");
+
+    const bodycamRow = getDb()
+      .prepare(
+        `SELECT background_image, theme_accent, free_icon, mesh_colors, mesh_style FROM games WHERE slug = 'bodycam'`,
+      )
+      .get() as {
+      background_image: string;
+      theme_accent: string;
+      free_icon: string;
+      mesh_colors: string;
+      mesh_style: string;
+    };
+    expect(bodycamRow.background_image).toBe("");
+    expect(bodycamRow.theme_accent).toBe("#ef4444");
+    expect(bodycamRow.free_icon).toBe(BODYCAM_FREE_ICON);
+    expect(JSON.parse(bodycamRow.mesh_colors)).toEqual([...BODYCAM_MESH.colors]);
+    expect(bodycamRow.mesh_style).toBe(BODYCAM_MESH.style);
+
+    const bodycamPhrases = getDb()
+      .prepare(
+        `SELECT text FROM phrases WHERE game_id = (SELECT id FROM games WHERE slug = 'bodycam')`,
+      )
+      .all() as { text: string }[];
+    expect(bodycamPhrases.map((p) => p.text)).toEqual(["CUSTOM BODYCAM PHRASE"]);
+
+    const appleRow = getDb()
+      .prepare(`SELECT mesh_colors, mesh_style, theme_accent FROM games WHERE slug = 'apple'`)
+      .get() as { mesh_colors: string; mesh_style: string; theme_accent: string };
+    expect(JSON.parse(appleRow.mesh_colors)).toEqual([...APPLE_MESH.colors]);
+    expect(appleRow.mesh_style).toBe(APPLE_MESH.style);
+    expect(appleRow.theme_accent).toBe("#0071e3");
+    const applePhrases = getDb()
+      .prepare(
+        `SELECT text FROM phrases WHERE game_id = (SELECT id FROM games WHERE slug = 'apple')`,
+      )
+      .all() as { text: string }[];
+    expect(applePhrases.map((p) => p.text)).toEqual(["CUSTOM APPLE PHRASE"]);
+
+    for (const spec of [
+      { slug: "wwdc27", mesh: WWDC27_MESH, theme: WWDC27_THEME, phrase: "Liquid Glass" },
+      { slug: "npi27", mesh: NPI27_MESH, theme: NPI27_THEME, phrase: "iPhone Duo" },
+    ]) {
+      const row = getDb()
+        .prepare(
+          `SELECT id, background_image, free_icon, theme_style, mesh_colors, mesh_style
+           FROM games WHERE slug = ?`,
+        )
+        .get(spec.slug) as {
+        id: number;
+        background_image: string;
+        free_icon: string;
+        theme_style: string;
+        mesh_colors: string;
+        mesh_style: string;
+      };
+      expect(row.background_image).toBe("");
+      expect(row.free_icon).toBe(spec.theme.freeIcon);
+      expect(row.theme_style).toBe(spec.theme.style);
+      expect(JSON.parse(row.mesh_colors)).toEqual([...spec.mesh.colors]);
+      expect(row.mesh_style).toBe(spec.mesh.style);
+      const count = getDb()
+        .prepare("SELECT COUNT(*) AS c FROM phrases WHERE game_id = ?")
+        .get(row.id) as { c: number };
+      expect(count.c).toBeGreaterThanOrEqual(40);
+      const hit = getDb()
+        .prepare("SELECT 1 AS ok FROM phrases WHERE game_id = ? AND text = ?")
+        .get(row.id, spec.phrase) as { ok: number } | undefined;
+      expect(hit?.ok).toBe(1);
+    }
+
+    getDb()
+      .prepare(`UPDATE games SET name = ?, mesh_colors = ? WHERE slug = 'wwdc27'`)
+      .run("WWDC Edited", JSON.stringify(["#111111", "#222222", "#333333", "#444444"]));
+    getDb()
+      .prepare(
+        `UPDATE phrases SET text = ? WHERE game_id = (SELECT id FROM games WHERE slug = 'npi27') AND sort_order = 0`,
+      )
+      .run("EDITED NPI PHRASE");
+
+    closeDb();
+    initDb(dbPath);
+
+    const again = getDb().prepare("SELECT slug FROM games ORDER BY slug").all() as {
+      slug: string;
+    }[];
+    expect(again.map((g) => g.slug)).toEqual(["apple", "bodycam", "npi27", "wwdc27"]);
+
+    const wwdc = getDb()
+      .prepare(`SELECT name, mesh_colors FROM games WHERE slug = 'wwdc27'`)
+      .get() as { name: string; mesh_colors: string };
+    expect(wwdc.name).toBe("WWDC Edited");
+    expect(JSON.parse(wwdc.mesh_colors)).toEqual([
+      "#111111",
+      "#222222",
+      "#333333",
+      "#444444",
+    ]);
+
+    const npiFirst = getDb()
+      .prepare(
+        `SELECT text FROM phrases
+         WHERE game_id = (SELECT id FROM games WHERE slug = 'npi27') AND sort_order = 0`,
+      )
+      .get() as { text: string };
+    expect(npiFirst.text).toBe("EDITED NPI PHRASE");
+
+    const bodycamCount = getDb()
+      .prepare(
+        `SELECT COUNT(*) AS c FROM phrases
+         WHERE game_id = (SELECT id FROM games WHERE slug = 'bodycam')`,
+      )
+      .get() as { c: number };
+    expect(bodycamCount.c).toBe(1);
+  });
+
+  it("backfills an empty mesh palette without touching a custom one", () => {
+    initDb(dbPath);
+    getDb()
+      .prepare(`UPDATE games SET mesh_colors = '' WHERE slug = 'apple'`)
+      .run();
+    getDb()
+      .prepare(`UPDATE games SET mesh_colors = ?, mesh_style = ? WHERE slug = 'bodycam'`)
+      .run(JSON.stringify(["#abcdef", "#111111", "#222222", "#333333"]), "custom");
+
+    closeDb();
+    initDb(dbPath);
+
+    const apple = getDb()
+      .prepare(`SELECT mesh_colors, mesh_style FROM games WHERE slug = 'apple'`)
+      .get() as { mesh_colors: string; mesh_style: string };
+    expect(JSON.parse(apple.mesh_colors)).toEqual([...APPLE_MESH.colors]);
+    expect(apple.mesh_style).toBe(APPLE_MESH.style);
+
+    const bodycam = getDb()
+      .prepare(`SELECT mesh_colors, mesh_style FROM games WHERE slug = 'bodycam'`)
+      .get() as { mesh_colors: string; mesh_style: string };
+    expect(JSON.parse(bodycam.mesh_colors)).toEqual([
+      "#abcdef",
+      "#111111",
+      "#222222",
+      "#333333",
+    ]);
+    expect(bodycam.mesh_style).toBe("custom");
   });
 });

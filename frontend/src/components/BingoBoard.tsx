@@ -10,6 +10,7 @@ import {
   type WinLine,
 } from "@/lib/bingo";
 import { loadCard, saveCard } from "@/lib/storage";
+import { GAME_TAGLINES, themeMode } from "@/lib/theme-mode";
 import type { GamePublic } from "@/types";
 import { cn } from "@/lib/utils";
 
@@ -116,21 +117,48 @@ export function BingoBoard({
     saveCard(game.slug, { cells, daubs: d });
   }
 
-  const isApple = game.theme.style === "apple";
-  const isTactical = !isApple;
+  const mode = themeMode(game.theme.style);
+  const isApple = mode === "apple";
+  const isGlow = mode === "glow";
+  const isShine = mode === "shine";
+  const isTactical = mode === "tactical";
   const freeIcon = (game.theme.freeIcon || "").trim();
+  const tagline = GAME_TAGLINES[game.slug] || "";
+  const daubClass =
+    mode === "glow"
+      ? "daub-glow"
+      : mode === "shine"
+        ? "daub-shine"
+        : mode === "apple"
+          ? "daub-apple"
+          : "daub-tactical";
+  const idleCell = isApple
+    ? "bg-[var(--panel)] border-black/10"
+    : isGlow
+      ? "border-white/15 bg-[color-mix(in_srgb,#0b0f17_58%,transparent)] backdrop-blur-md"
+      : isShine
+        ? "border-[#cbd5e1]/30 bg-[color-mix(in_srgb,#091529_62%,transparent)] backdrop-blur-md"
+        : "border-[var(--border)] bg-[color-mix(in_srgb,#121a26_70%,transparent)] backdrop-blur-sm";
 
   return (
     <div className={GAME_BOARD_SHELL}>
       <div className={GAME_TOP_BAR}>
-        <h1
-          className={cn(
-            GAME_TOP_BAR_TITLE,
-            isApple ? "font-semibold" : "font-black uppercase tracking-[0.14em]",
-          )}
-        >
-          {game.name}
-        </h1>
+        <div className="min-w-0 max-sm:portrait:w-full">
+          <h1
+            className={cn(
+              GAME_TOP_BAR_TITLE,
+              isTactical ? "font-black uppercase tracking-[0.14em]" : "font-semibold tracking-tight",
+              (isGlow || isShine) && "drop-shadow-[0_1px_10px_rgba(0,0,0,0.75)]",
+            )}
+          >
+            {game.name}
+          </h1>
+          {tagline ? (
+            <p className="truncate text-[0.62rem] font-medium uppercase leading-none tracking-[0.2em] text-[var(--muted-fg)] max-sm:portrait:text-center">
+              {tagline}
+            </p>
+          ) : null}
+        </div>
         <div className={GAME_TOP_BAR_ACTIONS}>
           <Button
             variant="outline"
@@ -161,7 +189,11 @@ export function BingoBoard({
             GAME_BOARD_FRAME,
             isApple
               ? "rounded-2xl bg-white/70 p-1.5 shadow-sm backdrop-blur-sm sm:p-2"
-              : "rounded-lg border border-[var(--border)] bg-[color-mix(in_srgb,#0c121c_55%,transparent)] p-1 shadow-[0_8px_40px_rgba(0,0,0,0.35)] backdrop-blur-md sm:p-1.5",
+              : isGlow
+                ? "rounded-2xl border border-white/15 bg-[color-mix(in_srgb,#0b0f17_46%,transparent)] p-1 shadow-[0_8px_40px_rgba(5,7,13,0.45)] backdrop-blur-md sm:p-1.5"
+                : isShine
+                  ? "rounded-2xl border border-[#cbd5e1]/25 bg-[color-mix(in_srgb,#091529_50%,transparent)] p-1 shadow-[0_8px_40px_rgba(9,21,41,0.5)] backdrop-blur-md sm:p-1.5"
+                  : "rounded-lg border border-[var(--border)] bg-[color-mix(in_srgb,#0c121c_55%,transparent)] p-1 shadow-[0_8px_40px_rgba(0,0,0,0.35)] backdrop-blur-md sm:p-1.5",
           )}
         >
           {wins.length > 0 && (
@@ -188,11 +220,19 @@ export function BingoBoard({
               key={letter}
               className={cn(
                 "bingo-letter flex min-h-0 items-center justify-center font-bold",
-                isApple ? "tracking-wide" : "uppercase tracking-[0.22em]",
+                isTactical ? "uppercase tracking-[0.22em]" : "tracking-wide",
                 isTactical && li % 2 === 0 && "text-[var(--lightbar-red)]",
                 isTactical && li % 2 === 1 && "text-[var(--lightbar-blue)]",
               )}
-              style={isApple ? { color: "var(--accent)" } : undefined}
+              style={
+                isApple
+                  ? { color: "var(--accent)" }
+                  : isGlow
+                    ? { color: li % 2 === 0 ? "#f5b942" : "#60a5fa" }
+                    : isShine
+                      ? { color: li % 2 === 0 ? "#e8f2fc" : "#6596CE" }
+                      : undefined
+              }
             >
               {letter}
             </div>
@@ -211,15 +251,8 @@ export function BingoBoard({
                 className={cn(
                   "bingo-cell relative min-h-0 overflow-hidden rounded-md border p-[clamp(0.2rem,1.5cqi,0.5rem)] text-center leading-tight sm:rounded-lg",
                   cell.free && "font-bold",
-                  selected
-                    ? cn("daubed", isTactical ? "daub-tactical" : "daub-apple")
-                    : isApple
-                      ? "bg-[var(--panel)] border-black/10"
-                      : "border-[var(--border)] bg-[color-mix(in_srgb,#121a26_70%,transparent)] backdrop-blur-sm",
-                  cell.free &&
-                    (isApple
-                      ? "border-black/10 bg-[var(--panel)]"
-                      : "border-[var(--border)] bg-[color-mix(in_srgb,#121a26_70%,transparent)] backdrop-blur-sm"),
+                  selected ? cn("daubed", daubClass) : idleCell,
+                  cell.free && idleCell,
                   winning && "daub-win",
                 )}
                 aria-pressed={daubed}

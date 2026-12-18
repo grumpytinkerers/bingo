@@ -7,6 +7,12 @@ import {
   type PhraseRow,
 } from "../lib/db.js";
 import {
+  meshColorsToJson,
+  parseMeshColorInput,
+  parseMeshSpeed,
+  parseMeshStyle,
+} from "../lib/mesh-themes.js";
+import {
   adminPasswordConfigured,
   clearAdminSession,
   isAdminAuthenticated,
@@ -93,6 +99,24 @@ adminRouter.post("/games", (req, res) => {
   const backgroundImage =
     req.body?.backgroundImage ?? req.body?.background_image ?? "";
   const freeIcon = req.body?.freeIcon ?? req.body?.free_icon ?? "";
+  const meshInput = req.body?.meshColors ?? req.body?.mesh_colors;
+  const meshColors = meshInput === undefined ? [] : parseMeshColorInput(meshInput);
+  if (meshColors === null) {
+    res.status(400).json({ error: "Invalid mesh colors" });
+    return;
+  }
+  const speedInput = req.body?.meshSpeed ?? req.body?.mesh_speed;
+  const meshSpeed = speedInput === undefined ? 1 : parseMeshSpeed(speedInput);
+  if (meshSpeed === null) {
+    res.status(400).json({ error: "Invalid mesh speed" });
+    return;
+  }
+  const styleInput = req.body?.meshStyle ?? req.body?.mesh_style;
+  const meshStyle = styleInput === undefined ? "" : parseMeshStyle(styleInput);
+  if (meshStyle === null) {
+    res.status(400).json({ error: "Invalid mesh style" });
+    return;
+  }
 
   if (!name || !slug || !password) {
     res.status(400).json({ error: "name, slug, and password are required" });
@@ -111,8 +135,11 @@ adminRouter.post("/games", (req, res) => {
   try {
     const result = getDb()
       .prepare(
-        `INSERT INTO games (name, slug, password_hash, theme_bg, theme_fg, theme_accent, theme_style, background_image, free_icon, free_label, active)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO games (
+           name, slug, password_hash, theme_bg, theme_fg, theme_accent, theme_style,
+           background_image, free_icon, free_label, active, mesh_colors, mesh_speed, mesh_style
+         )
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         String(name),
@@ -126,6 +153,9 @@ adminRouter.post("/games", (req, res) => {
         String(freeIcon),
         String(freeLabel),
         active ? 1 : 0,
+        meshColorsToJson(meshColors),
+        meshSpeed,
+        meshStyle,
       );
     const game = getDb().prepare("SELECT * FROM games WHERE id = ?").get(result.lastInsertRowid) as GameRow;
     res.status(201).json({ game: adminGame(game) });
@@ -175,6 +205,34 @@ adminRouter.patch("/games/:id", (req, res) => {
         : game.free_icon;
   const free_label = body.freeLabel !== undefined ? String(body.freeLabel) : game.free_label;
   const active = body.active !== undefined ? (body.active ? 1 : 0) : game.active;
+
+  let mesh_colors = game.mesh_colors;
+  if (body.meshColors !== undefined || body.mesh_colors !== undefined) {
+    const parsed = parseMeshColorInput(body.meshColors ?? body.mesh_colors);
+    if (parsed === null) {
+      res.status(400).json({ error: "Invalid mesh colors" });
+      return;
+    }
+    mesh_colors = meshColorsToJson(parsed);
+  }
+  let mesh_speed = game.mesh_speed;
+  if (body.meshSpeed !== undefined || body.mesh_speed !== undefined) {
+    const parsed = parseMeshSpeed(body.meshSpeed ?? body.mesh_speed);
+    if (parsed === null) {
+      res.status(400).json({ error: "Invalid mesh speed" });
+      return;
+    }
+    mesh_speed = parsed;
+  }
+  let mesh_style = game.mesh_style;
+  if (body.meshStyle !== undefined || body.mesh_style !== undefined) {
+    const parsed = parseMeshStyle(body.meshStyle ?? body.mesh_style);
+    if (parsed === null) {
+      res.status(400).json({ error: "Invalid mesh style" });
+      return;
+    }
+    mesh_style = parsed;
+  }
   let password_hash = game.password_hash;
   if (body.password) {
     password_hash = bcrypt.hashSync(String(body.password), 10);
@@ -184,7 +242,8 @@ adminRouter.patch("/games/:id", (req, res) => {
     getDb()
       .prepare(
         `UPDATE games SET name=?, slug=?, password_hash=?, theme_bg=?, theme_fg=?, theme_accent=?,
-         theme_style=?, background_image=?, free_icon=?, free_label=?, active=?, updated_at=datetime('now') WHERE id=?`,
+         theme_style=?, background_image=?, free_icon=?, free_label=?, active=?,
+         mesh_colors=?, mesh_speed=?, mesh_style=?, updated_at=datetime('now') WHERE id=?`,
       )
       .run(
         name,
@@ -198,6 +257,9 @@ adminRouter.patch("/games/:id", (req, res) => {
         free_icon,
         free_label,
         active,
+        mesh_colors,
+        mesh_speed,
+        mesh_style,
         id,
       );
     const updated = getDb().prepare("SELECT * FROM games WHERE id = ?").get(id) as GameRow;
