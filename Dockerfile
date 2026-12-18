@@ -30,6 +30,7 @@ RUN useradd --create-home --uid 10001 --shell /usr/sbin/nologin appuser \
 COPY --from=server-build /src/server/package.json /app/server/package.json
 COPY --from=server-build /src/server/node_modules /app/server/node_modules
 COPY --from=server-build /src/server/dist /app/server/dist
+COPY --from=server-build /src/server/assets /app/server/assets
 COPY --from=frontend /src/frontend/dist /app/frontend/dist
 
 RUN chown -R appuser:appuser /app

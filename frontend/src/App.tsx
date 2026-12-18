@@ -3,6 +3,7 @@ import { Route, Routes } from "react-router-dom";
 import { PasswordGate } from "@/components/PasswordGate";
 import { AdminPage } from "@/pages/AdminPage";
 import { GamePage } from "@/pages/GamePage";
+import { RoomLinkPage } from "@/pages/RoomLinkPage";
 import type { EnterResponse } from "@/types";
 import { Loader2 } from "lucide-react";
 
@@ -47,6 +48,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
+      <Route path="/r/:code" element={<RoomLinkPage />} />
+      <Route path="/join/:code" element={<RoomLinkPage />} />
       <Route path="/admin" element={<AdminPage />} />
     </Routes>
   );

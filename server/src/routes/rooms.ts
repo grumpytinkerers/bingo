@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { getEnterSession } from "../lib/auth.js";
-import { getDb, type GameRow } from "../lib/db.js";
+import { getEnterSession, setEnterSession } from "../lib/auth.js";
+import { getDb, publicGame, type GameRow } from "../lib/db.js";
 import {
   announceWin,
   callPhrase,
@@ -28,6 +28,68 @@ function requireEnteredGame(req: import("express").Request, res: import("express
   }
   return { session, game };
 }
+
+/**
+ * Unlock a game + join its room from a share link — no game password required.
+ * POST /api/rooms/enter-link { code, name? }
+ */
+roomsRouter.post("/enter-link", (req, res) => {
+  const code = String(req.body?.code ?? "").toUpperCase().trim();
+  const name = String(req.body?.name ?? "Player");
+  if (!code) {
+    res.status(400).json({ error: "Room code required" });
+    return;
+  }
+  const room = getRoom(code);
+  if (!room) {
+    res.status(404).json({ error: "Room not found" });
+    return;
+  }
+  const game = getDb()
+    .prepare("SELECT * FROM games WHERE id = ? AND active = 1")
+    .get(room.gameId) as GameRow | undefined;
+  if (!game) {
+    res.status(404).json({ error: "Room not found" });
+    return;
+  }
+  const joined = joinRoom(code, name);
+  if (!joined) {
+    res.status(404).json({ error: "Room not found" });
+    return;
+  }
+  setEnterSession(res, game.id, game.slug);
+  const phrases = getDb()
+    .prepare("SELECT text FROM phrases WHERE game_id = ? ORDER BY sort_order, id")
+    .all(game.id) as { text: string }[];
+  res.json({
+    game: publicGame(game),
+    phrases: phrases.map((p) => p.text),
+    room: roomSnapshot(joined.room),
+    player: joined.player,
+  });
+});
+
+/** Public room existence / title for link pages (no auth). */
+roomsRouter.get("/lookup/:code", (req, res) => {
+  const room = getRoom(String(req.params.code || ""));
+  if (!room) {
+    res.status(404).json({ error: "Room not found" });
+    return;
+  }
+  const game = getDb()
+    .prepare("SELECT name, slug, theme_accent FROM games WHERE id = ? AND active = 1")
+    .get(room.gameId) as { name: string; slug: string; theme_accent: string } | undefined;
+  if (!game) {
+    res.status(404).json({ error: "Room not found" });
+    return;
+  }
+  res.json({
+    code: room.code,
+    name: game.name,
+    slug: game.slug,
+    accent: game.theme_accent,
+  });
+});
 
 roomsRouter.post("/create", (req, res) => {
   const ctx = requireEnteredGame(req, res);

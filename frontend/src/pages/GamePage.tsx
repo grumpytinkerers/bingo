@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { DoorOpen, Users } from "lucide-react";
+import { DoorOpen } from "lucide-react";
 import { BingoBoard } from "@/components/BingoBoard";
 import { MeshGradientBackground } from "@/components/MeshGradientBackground";
-import { RoomPanel } from "@/components/RoomPanel";
+import { PlayTogether, type RoomSession } from "@/components/PlayTogether";
 import { Button } from "@/components/ui/button";
 import { themeMode } from "@/lib/theme-mode";
 import type { EnterResponse } from "@/types";
@@ -12,15 +12,15 @@ import { cn } from "@/lib/utils";
 type Props = {
   data: EnterResponse;
   onLeave: () => void;
+  initialRoom?: RoomSession | null;
 };
 
-export function GamePage({ data, onLeave }: Props) {
+export function GamePage({ data, onLeave, initialRoom = null }: Props) {
   const { game, phrases } = data;
   const [called, setCalled] = useState<string[]>([]);
-  const [playerId, setPlayerId] = useState<string | null>(null);
-  const [roomCode, setRoomCode] = useState<string | null>(null);
+  const [playerId, setPlayerId] = useState<string | null>(initialRoom?.playerId ?? null);
+  const [roomCode, setRoomCode] = useState<string | null>(initialRoom?.code ?? null);
   const [roomWin, setRoomWin] = useState<string | null>(null);
-  const [roomsOpen, setRoomsOpen] = useState(false);
 
   const mode = themeMode(game.theme.style);
   const isApple = mode === "apple";
@@ -138,19 +138,20 @@ export function GamePage({ data, onLeave }: Props) {
         called={called}
         toolbarExtra={
           <>
+            <PlayTogether
+              phrases={phrases}
+              called={called}
+              setCalled={setCalled}
+              playerId={playerId}
+              setPlayerId={setPlayerId}
+              roomWin={roomWin}
+              setRoomWin={setRoomWin}
+              roomCode={roomCode}
+              onRoomReady={setRoomCode}
+              initialSession={initialRoom}
+            />
             <Button
               variant="outline"
-              size="sm"
-              type="button"
-              onClick={() => setRoomsOpen((o) => !o)}
-              aria-expanded={roomsOpen}
-              className="max-sm:portrait:min-h-10 max-sm:portrait:flex-1 max-sm:portrait:px-2"
-            >
-              <Users className="size-3.5" />
-              Rooms
-            </Button>
-            <Button
-              variant="ghost"
               size="sm"
               type="button"
               onClick={leave}
@@ -171,30 +172,6 @@ export function GamePage({ data, onLeave }: Props) {
           });
         }}
       />
-
-      {roomsOpen && (
-        <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-center">
-          <button
-            type="button"
-            className="absolute inset-0 bg-black/50 backdrop-blur-[2px]"
-            aria-label="Close rooms"
-            onClick={() => setRoomsOpen(false)}
-          />
-          <div className="relative z-10 mx-3 mb-3 w-full max-w-lg overflow-hidden rounded-xl border border-[var(--border)] bg-[color-mix(in_srgb,#0c121c_92%,transparent)] shadow-2xl backdrop-blur-md sm:mb-0">
-            <RoomPanel
-              phrases={phrases}
-              called={called}
-              setCalled={setCalled}
-              playerId={playerId}
-              setPlayerId={setPlayerId}
-              roomWin={roomWin}
-              setRoomWin={setRoomWin}
-              onRoomReady={setRoomCode}
-              compact
-            />
-          </div>
-        </div>
-      )}
     </div>
   );
 }

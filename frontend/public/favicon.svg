@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="rim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#14b8a6" stop-opacity="0.85"/>
+      <stop offset="35%" stop-color="#8b5cf6" stop-opacity="0.7"/>
+      <stop offset="70%" stop-color="#ec4899" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#f97316" stop-opacity="0.8"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1a2030" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#0a0c12" stop-opacity="0.98"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#000000"/>
+  <rect x="4" y="4" width="56" height="56" rx="12" fill="url(#glass)" stroke="url(#rim)" stroke-width="1.5"/>
+  <!-- 5x5 mini grid -->
+  <g fill="none" stroke="#e8eef5" stroke-opacity="0.22" stroke-width="0.8">
+    <rect x="14" y="14" width="36" height="36" rx="3"/>
+    <path d="M14 21.2h36M14 28.4h36M14 35.6h36M14 42.8h36M21.2 14v36M28.4 14v36M35.6 14v36M42.8 14v36"/>
+  </g>
+  <text x="32" y="38" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="800" font-size="16" fill="#f8fafc" letter-spacing="0.5">GB</text>
+</svg>
