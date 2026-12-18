@@ -63,6 +63,7 @@ export const BODYCAM_PHRASES: string[] = [
   "I'm pregnant",
   "Do you know who I am?",
   "I didn't touch them",
+  "I wasn't overdosing",
 ];
 
 export const APPLE_PHRASES: string[] = [
