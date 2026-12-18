@@ -32,6 +32,7 @@ describe("liquid-glass entry and admin auth", () => {
     const gate = readFileSync(join(root, "components/PasswordGate.tsx"), "utf8");
     const admin = readFileSync(join(root, "pages/AdminPage.tsx"), "utf8");
     const shell = readFileSync(join(root, "components/LiquidGlassShell.tsx"), "utf8");
+    const mesh = readFileSync(join(root, "components/MeshGradientBackground.tsx"), "utf8");
     const css = readFileSync(join(root, "index.css"), "utf8");
 
     expect(gate).toMatch(/LiquidGlassShell/);
@@ -50,14 +51,19 @@ describe("liquid-glass entry and admin auth", () => {
     expect(shell).toMatch(/ENTRY_MESH_STYLE/);
     expect(shell).toMatch(/h-dvh/);
     expect(shell).toMatch(/overflow-hidden/);
-    expect(shell).toMatch(/bg-\[#000000\]/);
+    expect(shell).toMatch(/relative z-10/);
+    expect(shell).not.toMatch(/bg-\[#000000\]/);
+    expect(shell).not.toMatch(/bg-black/);
+    expect(shell).not.toMatch(/bg-zinc-950/);
     expect(shell).not.toMatch(/AnimatedGlassBackground/);
     expect(shell).not.toMatch(/feGaussianBlur/);
 
-    expect(ENTRY_MESH_COLORS[0]).toBe("#000000");
-    expect(ENTRY_MESH_COLORS).toEqual(
-      expect.arrayContaining(["#1d4ed8", "#2563eb", "#67e8f9", "#fef3c7", "#f59e0b"]),
-    );
+    expect(mesh).toMatch(/fixed inset-0 z-0/);
+    expect(mesh).toMatch(/pointer-events-none/);
+    expect(mesh).toMatch(/h-full w-full/);
+    expect(mesh).not.toMatch(/-z-20/);
+
+    expect(ENTRY_MESH_COLORS).toEqual(["#14b8a6", "#ec4899", "#8b5cf6", "#f97316"]);
     expect(ENTRY_MESH_STYLE).toBe("glass");
     expect(ENTRY_MESH_SPEED).toBeGreaterThan(0);
 

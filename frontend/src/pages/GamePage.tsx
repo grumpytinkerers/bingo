@@ -84,7 +84,7 @@ export function GamePage({ data, onLeave }: Props) {
             aria-hidden
           />
           <div
-            className="pointer-events-none fixed inset-0 -z-10"
+            className="pointer-events-none fixed inset-0 z-[1]"
             style={{
               background: `
                 radial-gradient(ellipse at center, transparent 35%, rgba(0,0,0,0.55) 100%),
@@ -96,7 +96,7 @@ export function GamePage({ data, onLeave }: Props) {
         </>
       ) : showMesh ? (
         <div
-          className="pointer-events-none fixed inset-0 -z-10"
+          className="pointer-events-none fixed inset-0 z-[1]"
           style={{
             background: isApple
               ? "radial-gradient(ellipse at center, transparent 62%, rgba(245,245,247,0.4) 100%)"
@@ -106,7 +106,7 @@ export function GamePage({ data, onLeave }: Props) {
         />
       ) : (
         <div
-          className="pointer-events-none fixed inset-0 -z-10"
+          className="pointer-events-none fixed inset-0 z-[1]"
           style={{
             background: isApple
               ? `radial-gradient(ellipse at top, #ffffff 0%, ${game.theme.bg} 70%)`
@@ -118,7 +118,7 @@ export function GamePage({ data, onLeave }: Props) {
 
       {(isGlow || isShine) && showMesh && (
         <div
-          className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-24 bg-gradient-to-b from-black/55 to-transparent"
+          className="pointer-events-none fixed inset-x-0 top-0 z-[1] h-24 bg-gradient-to-b from-black/55 to-transparent"
           aria-hidden
         />
       )}

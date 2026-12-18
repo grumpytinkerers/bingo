@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 
 /** Layout contract: viewport-fit game board (asserted by layout.test.ts). */
 export const GAME_BOARD_SHELL =
-  "mx-auto flex h-full min-h-0 w-full max-w-none flex-1 flex-col overflow-hidden px-2 pt-1.5 sm:px-3 sm:pt-2";
+  "relative z-10 mx-auto flex h-full min-h-0 w-full max-w-none flex-1 flex-col overflow-hidden px-2 pt-1.5 sm:px-3 sm:pt-2";
 /** Compact single row on sm+/landscape; two-row toolbar on narrow portrait. */
 export const GAME_TOP_BAR =
   "flex shrink-0 flex-row flex-nowrap items-center justify-between gap-1.5 sm:gap-2 max-sm:portrait:flex-col max-sm:portrait:flex-wrap max-sm:portrait:items-stretch max-sm:portrait:gap-2";

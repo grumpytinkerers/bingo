@@ -12,12 +12,12 @@ type Props = {
   className?: string;
 };
 
-/** Pitch-black viewport + lightweight WebGL mesh; children sit above the glass card. */
+/** Transparent viewport over WebGL mesh; frosted liquid-glass card floats at z-10. */
 export function LiquidGlassShell({ children, className }: Props) {
   return (
     <div
       className={cn(
-        "relative flex h-dvh w-full items-center justify-center overflow-hidden bg-[#000000] px-4",
+        "relative z-10 flex h-dvh w-full items-center justify-center overflow-hidden px-4",
         className,
       )}
     >

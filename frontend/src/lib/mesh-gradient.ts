@@ -2,15 +2,12 @@
 
 export const GLASS_PRISM = ["#a5f3fc", "#c4b5fd", "#f9a8d4"] as const;
 
-/** Pitch-black + electric cobalt + cyan/warm-gold prism for entry/admin liquid glass. */
+/** Vibrant turquoise / pink / purple / orange mesh for entry/admin liquid glass. */
 export const ENTRY_MESH_COLORS = [
-  "#000000",
-  "#0a1628",
-  "#1d4ed8",
-  "#2563eb",
-  "#67e8f9",
-  "#fef3c7",
-  "#f59e0b",
+  "#14b8a6",
+  "#ec4899",
+  "#8b5cf6",
+  "#f97316",
 ] as const;
 
 export const ENTRY_MESH_STYLE = "glass";

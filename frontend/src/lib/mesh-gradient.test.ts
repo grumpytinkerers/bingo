@@ -123,7 +123,8 @@ describe("keynote themes render through the mesh background", () => {
     expect(component).toMatch(/deleteProgram/);
     expect(component).not.toMatch(/feGaussianBlur/);
     expect(shell).toMatch(/ENTRY_MESH_COLORS/);
-    expect(ENTRY_MESH_COLORS.length).toBeGreaterThanOrEqual(4);
+    expect(ENTRY_MESH_COLORS).toEqual(["#14b8a6", "#ec4899", "#8b5cf6", "#f97316"]);
+    expect(component).toMatch(/fixed inset-0 z-0/);
   });
 
   it("free icons are solid monochrome silhouettes", () => {

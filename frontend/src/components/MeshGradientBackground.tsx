@@ -280,7 +280,7 @@ export function MeshGradientBackground({ colors, speed = 1, meshStyle = "mesh" }
   return (
     <canvas
       ref={canvasRef}
-      className="pointer-events-none fixed inset-0 -z-20 h-full w-full"
+      className="pointer-events-none fixed inset-0 z-0 h-full w-full"
       style={fallback ? { backgroundColor: colors[0] } : undefined}
       aria-hidden
     />
