@@ -7,6 +7,7 @@ import {
   APPLE_THEME,
   BODYCAM_BACKGROUND,
   BODYCAM_FREE_ICON,
+  BODYCAM_PHRASES_20261218,
   BODYCAM_THEME,
   NPI27_THEME,
   WWDC27_THEME,
@@ -18,6 +19,7 @@ import {
   APPLE_MESH,
   BODYCAM_MESH,
   BODYCAM_MESH_MIGRATION_META,
+  BODYCAM_PHRASES_20261218_META,
   DARK_THEMES_MIGRATION_META,
   LEGACY_APPLE_MESH,
   LEGACY_APPLE_THEME,
@@ -351,10 +353,13 @@ describe("per-game mesh seed on an existing database", () => {
 
     const bodycamPhrases = getDb()
       .prepare(
-        `SELECT text FROM phrases WHERE game_id = (SELECT id FROM games WHERE slug = 'bodycam')`,
+        `SELECT text FROM phrases WHERE game_id = (SELECT id FROM games WHERE slug = 'bodycam') ORDER BY id`,
       )
       .all() as { text: string }[];
-    expect(bodycamPhrases.map((p) => p.text)).toEqual(["CUSTOM BODYCAM PHRASE"]);
+    expect(bodycamPhrases.map((p) => p.text)).toEqual([
+      "CUSTOM BODYCAM PHRASE",
+      ...BODYCAM_PHRASES_20261218,
+    ]);
 
     const appleRow = getDb()
       .prepare(
@@ -453,7 +458,7 @@ describe("per-game mesh seed on an existing database", () => {
          WHERE game_id = (SELECT id FROM games WHERE slug = 'bodycam')`,
       )
       .get() as { c: number };
-    expect(bodycamCount.c).toBe(1);
+    expect(bodycamCount.c).toBe(1 + BODYCAM_PHRASES_20261218.length);
   });
 
   it("backfills an empty mesh palette without touching a custom one", () => {
@@ -484,6 +489,99 @@ describe("per-game mesh seed on an existing database", () => {
       "#333333",
     ]);
     expect(bodycam.mesh_style).toBe("custom");
+  });
+});
+
+describe("bodycam_phrases_20261218 startup migration", () => {
+  it("inserts both phrases when missing and does not duplicate when already present (including different casing)", () => {
+    initDb(dbPath);
+
+    const game = getDb()
+      .prepare(`SELECT id FROM games WHERE slug = 'bodycam'`)
+      .get() as { id: number };
+    const otherPhrase = "CUSTOM BODYCAM KEEP ME";
+    getDb()
+      .prepare(`INSERT INTO phrases (game_id, text, sort_order) VALUES (?, ?, ?)`)
+      .run(game.id, otherPhrase, 9999);
+
+    for (const text of BODYCAM_PHRASES_20261218) {
+      getDb()
+        .prepare(
+          `DELETE FROM phrases WHERE game_id = ? AND lower(text) = lower(?)`,
+        )
+        .run(game.id, text);
+    }
+    getDb().prepare("DELETE FROM meta WHERE key = ?").run(BODYCAM_PHRASES_20261218_META);
+
+    const before = getDb()
+      .prepare(`SELECT COUNT(*) AS c FROM phrases WHERE game_id = ?`)
+      .get(game.id) as { c: number };
+
+    closeDb();
+    initDb(dbPath);
+
+    const afterInsert = getDb()
+      .prepare(`SELECT text FROM phrases WHERE game_id = ? ORDER BY sort_order, id`)
+      .all(game.id) as { text: string }[];
+    const texts = afterInsert.map((p) => p.text);
+    expect(texts).toContain("Call an amberlambs");
+    expect(texts).toContain("I AM NOT A MAN");
+    expect(texts).toContain(otherPhrase);
+    expect(
+      getDb()
+        .prepare(`SELECT COUNT(*) AS c FROM phrases WHERE game_id = ?`)
+        .get(game.id),
+    ).toEqual({ c: before.c + 2 });
+    expect(
+      getDb()
+        .prepare("SELECT value FROM meta WHERE key = ?")
+        .get(BODYCAM_PHRASES_20261218_META),
+    ).toEqual({ value: "1" });
+
+    // Already present with different casing: do not duplicate either phrase.
+    getDb()
+      .prepare(
+        `UPDATE phrases SET text = ? WHERE game_id = ? AND text = ?`,
+      )
+      .run("call an amberlambs", game.id, "Call an amberlambs");
+    getDb()
+      .prepare(
+        `UPDATE phrases SET text = ? WHERE game_id = ? AND text = ?`,
+      )
+      .run("i am not a man", game.id, "I AM NOT A MAN");
+    getDb().prepare("DELETE FROM meta WHERE key = ?").run(BODYCAM_PHRASES_20261218_META);
+
+    const midCount = getDb()
+      .prepare(`SELECT COUNT(*) AS c FROM phrases WHERE game_id = ?`)
+      .get(game.id) as { c: number };
+
+    closeDb();
+    initDb(dbPath);
+
+    const finalRows = getDb()
+      .prepare(
+        `SELECT text FROM phrases
+         WHERE game_id = ?
+           AND lower(text) IN (lower(?), lower(?))`,
+      )
+      .all(game.id, BODYCAM_PHRASES_20261218[0], BODYCAM_PHRASES_20261218[1]) as {
+      text: string;
+    }[];
+    expect(finalRows).toHaveLength(2);
+    expect(finalRows.map((r) => r.text).sort()).toEqual([
+      "call an amberlambs",
+      "i am not a man",
+    ]);
+    expect(
+      getDb()
+        .prepare(`SELECT COUNT(*) AS c FROM phrases WHERE game_id = ?`)
+        .get(game.id),
+    ).toEqual({ c: midCount.c });
+    expect(
+      getDb()
+        .prepare(`SELECT text FROM phrases WHERE game_id = ? AND text = ?`)
+        .get(game.id, otherPhrase),
+    ).toEqual({ text: otherPhrase });
   });
 });
 

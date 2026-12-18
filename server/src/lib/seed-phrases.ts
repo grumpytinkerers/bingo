@@ -53,6 +53,8 @@ export const BODYCAM_PHRASES: string[] = [
   "I want a lawyer",
   "Hands off my property",
   "I'm cooperating",
+  "Call an amberlambs",
+  "I AM NOT A MAN",
 ];
 
 export const APPLE_PHRASES: string[] = [
